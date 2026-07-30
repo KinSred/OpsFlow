@@ -1,0 +1,6 @@
+﻿Mã Vận Đơn GHN,Mã Đơn Hàng Khách Hàng,Tiền Thu Hộ (COD),Phí Giao Hàng,Trạng Thái Đơn Hàng,Cân Nặng (gram)
+GHN-0001,SO-001,150000,25000,Giao thành công,500
+GHN-0002,SO-002,0,50000,Đang giao,1000
+GHN-0003,SO-003,500000,20000,Đang luân chuyển,200
+GHN-0004,SO-004,270000,30000,Giao thành công,700
+GHN-9999,SO-999,500000,30000,Giao thành công,500

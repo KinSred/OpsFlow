@@ -1,0 +1,5 @@
+tracking,order_id,status,cod,weight,fee
+GHN-99901,SO-001,Delivered,150000,500,25000
+GHN-99902,SO-002,Delivering,0,1100,37000
+GHN-99903,SO-003,Returned,0,200,40000
+GHN-99904,SO-004,Delivered,320000,700,30000
