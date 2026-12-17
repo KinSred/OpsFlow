@@ -82,6 +82,7 @@ export interface Translations {
     kpiExceptionOrdersHint: string
     kpiTotalVariance: string
     kpiTotalVarianceHint: string
+    kpiVarianceExceptionsCount: string
     kpiResolutionProgress: string
     kpiResolutionProgressHint: string
     breakdownTitle: string
@@ -228,6 +229,7 @@ export interface Translations {
     carrierLabel: string
     varianceLabel: string
     toleranceLabel: string
+    toleranceExact: string
     addNote: string
     editNote: string
     noteModalTitle: string

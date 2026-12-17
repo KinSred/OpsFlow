@@ -396,7 +396,7 @@ export function Wizard() {
                       id="wizard-cod-tol"
                       type="number"
                       min={0}
-                      step={1000}
+                      step={1}
                       value={codTol}
                       onChange={(e) => setCodTol(e.target.value)}
                       className="font-mono-code"
@@ -411,7 +411,7 @@ export function Wizard() {
                       id="wizard-fee-tol"
                       type="number"
                       min={0}
-                      step={1000}
+                      step={1}
                       value={feeTol}
                       onChange={(e) => setFeeTol(e.target.value)}
                       className="font-mono-code"
@@ -426,7 +426,7 @@ export function Wizard() {
                       id="wizard-surcharge-tol"
                       type="number"
                       min={0}
-                      step={1000}
+                      step={1}
                       value={surchargeTol}
                       onChange={(e) => setSurchargeTol(e.target.value)}
                       className="font-mono-code"
@@ -441,7 +441,7 @@ export function Wizard() {
                       id="wizard-weight-tol"
                       type="number"
                       min={0}
-                      step={50}
+                      step={1}
                       value={weightTol}
                       onChange={(e) => setWeightTol(e.target.value)}
                       className="font-mono-code"

@@ -88,7 +88,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     },
   ]
 
-  const navContent = (
+  const renderNavContent = (isMobile: boolean) => (
     <div className="flex h-full flex-col bg-card">
       <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -98,23 +98,28 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             <div className="text-[11px] text-muted-foreground truncate leading-tight">{t.nav.workspaceLabel}</div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          aria-label={t.nav.closeMenu}
-          className="md:hidden rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        {isMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label={t.nav.closeMenu}
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Primary navigation">
+      <nav
+        className="flex-1 p-3 space-y-1 overflow-y-auto"
+        aria-label={isMobile ? "Mobile navigation" : "Primary navigation"}
+      >
         {routes.map((route) => (
           <NavLink
             key={route.path}
             to={route.path}
             end={route.end}
-            onClick={onCloseMobile}
+            onClick={isMobile ? onCloseMobile : undefined}
             className={({ isActive }) =>
               cn(
                 "flex items-center justify-between h-9 px-3 text-sm font-medium rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -159,8 +164,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   return (
     <>
-      <aside className="hidden md:flex md:w-60 lg:w-64 border-r border-border bg-card shrink-0 flex-col">
-        {navContent}
+      <aside className="hidden md:flex md:sticky md:top-0 md:h-screen md:w-60 lg:w-64 border-r border-border bg-card shrink-0 flex-col">
+        {renderNavContent(false)}
       </aside>
 
       {mobileOpen && (
@@ -171,7 +176,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             aria-hidden="true"
           />
           <aside className="relative z-50 w-72 max-w-[85vw] h-full border-r border-border shadow-xl">
-            {navContent}
+            {renderNavContent(true)}
           </aside>
         </div>
       )}

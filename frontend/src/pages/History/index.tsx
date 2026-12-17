@@ -216,15 +216,15 @@ export function HistoryPage() {
                 <label htmlFor="rule-cod" className="text-xs font-medium text-foreground block">
                   {t.wizard.codToleranceLabel}
                 </label>
-                <Input
-                  id="rule-cod"
-                  type="number"
-                  min={0}
-                  step={1000}
-                  value={cod}
-                  onChange={(e) => setCod(e.target.value)}
-                  className="font-mono-code"
-                />
+                  <Input
+                    id="rule-cod"
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={cod}
+                    onChange={(e) => setCod(e.target.value)}
+                    className="font-mono-code"
+                  />
                 <p className="text-xs text-muted-foreground">{t.history.codToleranceHelp}</p>
               </div>
 
@@ -236,7 +236,7 @@ export function HistoryPage() {
                   id="rule-fee"
                   type="number"
                   min={0}
-                  step={1000}
+                  step={1}
                   value={shippingFee}
                   onChange={(e) => setShippingFee(e.target.value)}
                   className="font-mono-code"
@@ -252,7 +252,7 @@ export function HistoryPage() {
                   id="rule-surcharge"
                   type="number"
                   min={0}
-                  step={1000}
+                  step={1}
                   value={surcharge}
                   onChange={(e) => setSurcharge(e.target.value)}
                   className="font-mono-code"
@@ -268,7 +268,7 @@ export function HistoryPage() {
                   id="rule-weight-g"
                   type="number"
                   min={0}
-                  step={50}
+                  step={1}
                   value={weightGrams}
                   onChange={(e) => setWeightGrams(e.target.value)}
                   className="font-mono-code"

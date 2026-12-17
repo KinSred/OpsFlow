@@ -3,6 +3,8 @@ import { en } from "./en"
 import { vi } from "./vi"
 import type { Locale, Translations } from "./types"
 import type { ExportLocaleLabels } from "../domain/export/reportExporter"
+import type { ReconciliationIssue } from "../domain/reconciliation/engine"
+import { normalizeNumber } from "../domain/import/normalization"
 
 const LOCALE_STORAGE_KEY = "opsflow:locale:v1"
 
@@ -79,11 +81,106 @@ export function formatDateTime(iso: string, locale: Locale): string {
   }).format(date)
 }
 
-export function buildExportLocaleLabels(t: Translations): ExportLocaleLabels {
+export function formatIssueValue(
+  fieldName: string,
+  val: string | number | null,
+  locale: Locale,
+  t: Translations
+): string {
+  if (val === null || val === undefined || val === "" || val === "N/A") return "—"
+  if (fieldName === "status" && typeof val === "string") {
+    const map = t.canonicalStatus as Record<string, string>
+    return map[val] ?? val
+  }
+  if (
+    typeof val === "number" &&
+    (fieldName === "cod_amount" ||
+      fieldName === "shipping_fee" ||
+      fieldName === "surcharge" ||
+      fieldName === "cod_remittance")
+  ) {
+    return formatVnd(val, locale)
+  }
+  if (typeof val === "number" && fieldName === "weight") {
+    const numFmt = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(val)
+    return `${numFmt} g`
+  }
+  return String(val)
+}
+
+export function formatIssueDifference(
+  issue: ReconciliationIssue,
+  locale: Locale,
+  t: Translations
+): string | null {
+  if (issue.difference === null || issue.difference === undefined || issue.difference === "") {
+    return null
+  }
+  if (issue.issueType === "STATUS_MISMATCH") {
+    const map = t.canonicalStatus as Record<string, string>
+    const intLabel =
+      typeof issue.internalValue === "string"
+        ? (map[issue.internalValue] ?? issue.internalValue)
+        : "—"
+    const carLabel =
+      typeof issue.carrierValue === "string"
+        ? (map[issue.carrierValue] ?? issue.carrierValue)
+        : "—"
+    return `${intLabel} → ${carLabel}`
+  }
+  if (typeof issue.difference === "number") {
+    if (issue.fieldName === "weight") {
+      const numFmt = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(issue.difference)
+      return `${numFmt} g`
+    }
+    return formatVnd(issue.difference, locale)
+  }
+  return String(issue.difference)
+}
+
+export function formatIssueTolerance(
+  tolerance: string,
+  locale: Locale,
+  t: Translations
+): string | null {
+  if (!tolerance || tolerance === "N/A") return null
+  if (tolerance === "Exact") return t.exceptions.toleranceExact
+  const vndMatch = /^([\d,.\s]+)\s*VND$/i.exec(tolerance.trim())
+  if (vndMatch) {
+    return formatVnd(normalizeNumber(vndMatch[1]), locale)
+  }
+  const weightMatch = /^([\d,.\s]+)\s*g\s*\/\s*(\d+%)$/i.exec(tolerance.trim())
+  if (weightMatch) {
+    const numFmt = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(
+      normalizeNumber(weightMatch[1])
+    )
+    return `${numFmt} g / ${weightMatch[2]}`
+  }
+  return tolerance
+}
+
+export function buildExportLocaleLabels(t: Translations, locale: Locale = "en"): ExportLocaleLabels {
   return {
     ...t.exportLabels,
     statusLabels: t.resolutionStatus,
     recordStatusLabels: t.recordStatus,
+    severityLabels: t.severity,
     issueTypeLabel: (issueType) => t.issueTypes[issueType].label,
+    fieldLabel: (fieldName) => t.fieldLabels[fieldName] ?? fieldName,
+    formatValue: (fieldName, value) => {
+      if (value === null || value === undefined || value === "" || value === "N/A") return "—"
+      if (typeof value === "number") return value
+      if (fieldName === "status") {
+        const map = t.canonicalStatus as Record<string, string>
+        return map[value] ?? value
+      }
+      return value
+    },
+    formatDifference: (issue) => {
+      if (issue.difference === null || issue.difference === undefined || issue.difference === "") return ""
+      if (typeof issue.difference === "number") return issue.difference
+      return formatIssueDifference(issue, locale, t) ?? ""
+    },
+    formatTolerance: (tolerance) => formatIssueTolerance(tolerance, locale, t) ?? "—",
   }
 }

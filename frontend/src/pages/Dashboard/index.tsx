@@ -99,7 +99,7 @@ export function Dashboard() {
         records: reconResults,
         issueItems,
         resolutions,
-        labels: buildExportLocaleLabels(t),
+        labels: buildExportLocaleLabels(t, locale),
         locale,
       })
       addToast(t.toasts.exportXlsxDone, "success")
@@ -278,7 +278,7 @@ export function Dashboard() {
               {formatVnd(summary.totalFinancialVariance, locale)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {summary.exceptionOrders} {t.dashboard.exceptionsLabel.toLowerCase()} ·{" "}
+              {formatTemplate(t.dashboard.kpiVarianceExceptionsCount, { count: summary.exceptionOrders })} ·{" "}
               {t.dashboard.kpiTotalVarianceHint}
             </p>
           </CardContent>

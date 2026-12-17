@@ -34,8 +34,10 @@ import {
 import {
   buildExportLocaleLabels,
   formatDateTime,
+  formatIssueDifference,
+  formatIssueTolerance,
+  formatIssueValue,
   formatTemplate,
-  formatVnd,
   useI18n,
 } from "@/i18n/useI18n"
 import { cn } from "@/lib/utils"
@@ -51,31 +53,6 @@ const ISSUE_CATEGORIES: IssueCategory[] = [
   "weight",
   "duplicate",
 ]
-
-function formatValueForField(
-  fieldName: string,
-  val: string | number | null,
-  locale: "en" | "vi",
-  statusMap: Record<string, string>
-): string {
-  if (val === null || val === undefined || val === "") return "—"
-  if (fieldName === "status" && typeof val === "string") {
-    return statusMap[val] ?? val
-  }
-  if (
-    typeof val === "number" &&
-    (fieldName === "cod_amount" ||
-      fieldName === "shipping_fee" ||
-      fieldName === "surcharge" ||
-      fieldName === "cod_remittance")
-  ) {
-    return formatVnd(val, locale)
-  }
-  if (typeof val === "number" && fieldName === "weight") {
-    return `${val.toLocaleString()} g`
-  }
-  return String(val)
-}
 
 export function Exceptions() {
   const { locale, t } = useI18n()
@@ -223,7 +200,7 @@ export function Exceptions() {
       visibleSelectedIds.length > 0
         ? filteredItems.filter((item) => visibleSelectedIds.includes(item.issue.id))
         : filteredItems
-    exportExceptionsCsv(targetItems, buildExportLocaleLabels(t), locale)
+    exportExceptionsCsv(targetItems, buildExportLocaleLabels(t, locale), locale)
     addToast(formatTemplate(t.toasts.exportCsvDone, { count: targetItems.length }), "success")
   }
 
@@ -240,7 +217,7 @@ export function Exceptions() {
         records: reconResults,
         issueItems: targetItems,
         resolutions,
-        labels: buildExportLocaleLabels(t),
+        labels: buildExportLocaleLabels(t, locale),
         locale,
       })
       addToast(t.toasts.exportXlsxDone, "success")
@@ -472,24 +449,10 @@ export function Exceptions() {
                   const issueInfo = t.issueTypes[issue.issueType]
                   const isChecked = selectedIds.has(issue.id)
 
-                  const formattedInternal = formatValueForField(
-                    issue.fieldName,
-                    issue.internalValue,
-                    locale,
-                    t.canonicalStatus
-                  )
-                  const formattedCarrier = formatValueForField(
-                    issue.fieldName,
-                    issue.carrierValue,
-                    locale,
-                    t.canonicalStatus
-                  )
-                  const formattedDiff =
-                    typeof issue.difference === "number"
-                      ? issue.fieldName === "weight"
-                        ? `${issue.difference.toLocaleString()} g`
-                        : formatVnd(issue.difference, locale)
-                      : issue.difference
+                  const formattedInternal = formatIssueValue(issue.fieldName, issue.internalValue, locale, t)
+                  const formattedCarrier = formatIssueValue(issue.fieldName, issue.carrierValue, locale, t)
+                  const formattedDiff = formatIssueDifference(issue, locale, t)
+                  const formattedTolerance = formatIssueTolerance(issue.tolerance, locale, t)
 
                   return (
                     <TableRow key={issue.id} data-state={isChecked ? "selected" : undefined}>
@@ -566,9 +529,9 @@ export function Exceptions() {
                               </span>
                             </div>
                           )}
-                          {issue.tolerance !== "N/A" && (
+                          {formattedTolerance && (
                             <div className="text-[11px] font-sans text-muted-foreground">
-                              {t.exceptions.toleranceLabel}: <span className="font-mono-code">{issue.tolerance}</span>
+                              {t.exceptions.toleranceLabel}: <span className="font-mono-code">{formattedTolerance}</span>
                             </div>
                           )}
                         </div>

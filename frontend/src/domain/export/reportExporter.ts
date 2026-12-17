@@ -51,7 +51,12 @@ export interface ExportLocaleLabels {
   colUpdatedAt: string
   statusLabels: Record<ResolutionStatus, string>
   recordStatusLabels: Record<ReconRecord["status"], string>
+  severityLabels: Record<ReconciliationIssue["severity"], string>
   issueTypeLabel: (issueType: ReconciliationIssue["issueType"]) => string
+  fieldLabel: (fieldName: string) => string
+  formatValue: (fieldName: string, value: string | number | null) => string | number
+  formatDifference: (issue: ReconciliationIssue) => string | number
+  formatTolerance: (tolerance: string) => string
 }
 
 /**
@@ -110,12 +115,12 @@ export function buildExceptionReportRows(
     [labels.colOrderCode]: record.orderCode ?? "",
     [labels.colRecipient]: record.recipientName ?? "",
     [labels.colIssueType]: labels.issueTypeLabel(issue.issueType),
-    [labels.colSeverity]: issue.severity,
-    [labels.colField]: issue.fieldName,
-    [labels.colInternalValue]: issue.internalValue ?? "",
-    [labels.colCarrierValue]: issue.carrierValue ?? "",
-    [labels.colDifference]: issue.difference ?? "",
-    [labels.colTolerance]: issue.tolerance,
+    [labels.colSeverity]: labels.severityLabels[issue.severity],
+    [labels.colField]: labels.fieldLabel(issue.fieldName),
+    [labels.colInternalValue]: labels.formatValue(issue.fieldName, issue.internalValue),
+    [labels.colCarrierValue]: labels.formatValue(issue.fieldName, issue.carrierValue),
+    [labels.colDifference]: labels.formatDifference(issue),
+    [labels.colTolerance]: labels.formatTolerance(issue.tolerance),
     [labels.colResolutionStatus]: labels.statusLabels[resolution.status],
     [labels.colAuditNote]: resolution.note,
     [labels.colUpdatedAt]: resolution.updatedAt,
