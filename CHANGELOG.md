@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Styled ExcelJS Multi-Sheet Export**: Upgraded `.xlsx` exports to lazy-loaded `exceljs` with bold `#0F5E7A` headers, frozen header rows, auto-filters, auto-fitted columns, VND / signed `+/-` currency number formats, and formula-injection sanitization.
 - **Table Pagination**: Added `25 / 50 / 100` rows-per-page pagination on Dashboard Orders Ledger and Exceptions tables.
 - **GitHub Pages Live Demo & Repo Hygiene**: Configured dynamic `VITE_BASE_PATH` in Vite, `BrowserRouter basename`, `404.html` SPA deep-route redirect, `.github/workflows/pages.yml`, GitHub issue/PR templates, and `.github/dependabot.yml`; removed legacy portfolio milestone reports.
+- **Bilingual `v1.1.0` Documentation & Verified Screenshots**: Synced `README.md` (EN) and `README.vi.md` (VI) to 100% `v1.1.0` parity with GitHub Pages live demo links, updated Mermaid architecture diagram, IndexedDB & ExcelJS specs, and 5 refreshed screenshots under `docs/screenshots/` (including `claim-draft.png`).
 
 ### Fixed
 - **Within-Tolerance Isolation**: Isolated non-blocking within-tolerance notes (`isWithinTolerance: true`, `severity: "low"`) from `totalIssues`, `resolutionCounts`, Sidebar badges, and `totalFinancialVariance`, tracking `toleranceIssueCount` and `toleranceVariance` separately with an optional Exceptions toggle.

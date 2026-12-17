@@ -2,58 +2,67 @@
 
 # OpsFlow
 
-[![Version](https://img.shields.io/badge/version-v1.0.0-0f5e7a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.1.0-0f5e7a)](CHANGELOG.md)
+[![Live Demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-0284c7)](https://kinsred.github.io/OpsFlow/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-047857)](LICENSE)
 [![React 19 + TypeScript](https://img.shields.io/badge/React%2019-TypeScript%206-1d4ed8)](frontend/package.json)
-[![Vite 8](https://img.shields.io/badge/Vite-8.2-646cff)](frontend/vite.config.ts)
+[![Vite 8.4](https://img.shields.io/badge/Vite-8.4-646cff)](frontend/vite.config.ts)
 [![CI](https://github.com/KinSred/OpsFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/KinSred/OpsFlow/actions/workflows/ci.yml)
 
 Browser-local logistics and COD reconciliation workbench for e-commerce operations teams.
 
-Upload internal order exports alongside carrier statements from GHN, GHTK, or ViettelPost in CSV or XLSX format. OpsFlow infers column headers automatically, reconciles COD amounts, shipping fees, surcharges, billed weights, and delivery statuses inside a Web Worker, tracks exception triage notes locally, and exports clean CSV and multi-sheet XLSX reports in English or Vietnamese (`EN | VI`).
+**Try the live browser demo:** [https://kinsred.github.io/OpsFlow/](https://kinsred.github.io/OpsFlow/) (runs completely in your browser; files never leave your device).
+
+Upload internal order exports alongside one or more carrier statements from **GHN**, **GHTK**, **ViettelPost**, **J&T Express**, or **SPX Express** in `.csv` or `.xlsx` format. OpsFlow skips carrier banner rows automatically, infers Vietnamese and English columns, reconciles COD amounts, remittances, shipping fees, surcharges, billed weights, delivery dates, and statuses inside a Web Worker, persists sessions and mapping profiles in IndexedDB, drafts carrier dispute claims in one click, and exports formula-safe CSV and styled multi-sheet ExcelJS `.xlsx` reports in English or Vietnamese (`EN | VI`).
 
 ![OpsFlow reconciliation overview dashboard in English](docs/screenshots/dashboard-en.png)
 
 ## Key Features
 
-- **Browser-local Web Worker pipeline**: Parses CSV and XLSX statements up to 15 MB off the main thread with UTF-8 BOM support. Files stay on your device and are never uploaded to a remote server.
-- **Instant bilingual UI (`EN | VI`)**: Switches every route, KPI card, chart, wizard step, mapping dropdown, exception explanation, audit note modal, toast, and exported CSV/XLSX header between English and Vietnamese (`localStorage` key `opsflow:locale:v1`).
-- **One-click demo presets and bundled carrier samples**: Loads a 3-carrier dataset (30 internal orders across GHN, GHTK, and ViettelPost plus 2 carrier-only rows, yielding 32 reconciled records and 18 exceptions) or individual carrier presets immediately, with 5 downloadable `.csv` and `.xlsx` files in `frontend/public/samples/`.
-- **4-step import and column mapping wizard**: Pairs drag-and-drop internal and carrier statement uploads with conflict-free Vietnamese/English header inference, sample value previews, editable tolerance thresholds, and Web Worker reconciliation.
-- **Multi-rule COD and logistics reconciliation engine**: Detects COD amount mismatches, net COD remittance shortfalls, shipping fee variances (blocking vs. within tolerance), unexpected surcharges, billed weight variances (with kg-to-gram normalization), delivery status conflicts, missing orders on either side, duplicate rows, and missing or conflicting match keys.
-- **Exceptions triage workspace and clean exports**: Filters exceptions by resolution status (`Open`, `Investigating`, `Resolved`), discrepancy category, carrier, or search query (`Ctrl+K` global search included). Supports bulk status updates, persisted audit notes per issue, formula-injection-safe UTF-8 BOM CSV exports, and lazy-loaded multi-sheet XLSX reports (`Summary`, `Exceptions`, `All Orders`).
+- **Zero-CVE ExcelJS & Web Worker pipeline**: Parses `.csv` and `.xlsx` files up to 15 MB off the main thread using PapaParse and `exceljs` (`0 High / 0 Critical` vulnerabilities under `npm audit --audit-level=high`). Legacy binary `.xls` (Excel 97-2003) files are blocked with a clear security prompt recommending `.xlsx` or `.csv`. Files never leave your browser.
+- **Auto header-row detection & multi-sheet support**: Scans up to the first 20 rows of `.xlsx` and `.csv` statements via `detectHeaderRow()` to skip Vietnamese carrier report banners automatically, and lets operators switch worksheets or override the header row in the Wizard.
+- **Multi-file carrier batch upload (5 Vietnamese carriers)**: Queue, map, and merge multiple carrier files from **GHN**, **GHTK**, **ViettelPost**, **J&T Express (`JT`)**, and **SPX Express (`SPX`)** in one reconciliation run, with expanded header aliases for Sapo, KiotViet, Haravan, and Shopee exports.
+- **Instant bilingual UI (`EN | VI`) & 5-carrier demo**: Switches every route, KPI card, chart, wizard step, mapping dropdown, exception explanation, claim draft, toast, and exported report header between English and Vietnamese (`opsflow:locale:v1`). Includes a one-click 5-carrier preset (`40` internal orders + `2` carrier-only rows = `42` reconciled records: `18` exact, `3` within tolerance isolated, `21` exception orders / `22` blocking exceptions) and 7 downloadable sample files in `frontend/public/samples/`.
+- **Accounting-accurate reconciliation engine**: Tracks signed variances (`carrier - internal`: negative = shortfall / carrier owes merchant, positive = excess / overbilled), isolates within-tolerance items (`isWithinTolerance: true`) from blocking exception counts and financial KPIs, separates `COD_REMITTANCE_MISMATCH` from `COD_MISMATCH` to avoid double-counting, compares internal surcharges, normalizes `kg`/`g` weights and multi-format dates (`DD/MM/YYYY`, `YYYY-MM-DD`, ISO, Excel serial) for active `DELIVERY_DATE_MISMATCH` detection, and flags missing or duplicate orders.
+- **IndexedDB persistence & Saved Mapping Profiles**: Stores up to 30 reconciliation runs, triage notes, custom tolerance rules, and reusable Saved Mapping Profiles (`save`, `apply`, `delete`) in IndexedDB (`opsflow-db`) with automatic migration from v1.0 `localStorage` sessions and explicit localized warnings if browser storage fails.
+- **Exceptions triage, pagination, 1-click Claim Draft & styled ExcelJS export**: Paginates Dashboard Orders Ledger and Exceptions tables (`25 / 50 / 100` rows/page), toggles optional within-tolerance notes without inflating blocking counts, copies carrier-grouped bilingual dispute claim text in one click, and exports UTF-8 BOM formula-safe CSV or lazy-loaded styled 3-sheet ExcelJS `.xlsx` reports (`Summary`, `Exceptions`, `All Orders` with `#0F5E7A` headers, frozen panes, auto-filters, and VND / signed `+/-` formatting).
 
 ## Screenshots
 
-| Reconciliation overview (Vietnamese) | Carrier column mapping studio |
+| Reconciliation overview (Vietnamese) | Multi-carrier mapping & header detection |
 | --- | --- |
-| ![OpsFlow Vietnamese dashboard](docs/screenshots/dashboard-vi.png) | ![Carrier column mapping studio](docs/screenshots/wizard-mapping.png) |
+| ![OpsFlow Vietnamese dashboard](docs/screenshots/dashboard-vi.png) | ![Multi-carrier column mapping studio](docs/screenshots/wizard-mapping.png) |
 
-| Exceptions triage workspace & audit notes |
-| --- |
-| ![Exceptions triage workspace](docs/screenshots/exceptions-triage.png) |
+| Exceptions triage workspace & signed deltas | 1-click Carrier Dispute Claim Draft |
+| --- | --- |
+| ![Exceptions triage workspace](docs/screenshots/exceptions-triage.png) | ![Carrier Dispute Claim Draft modal](docs/screenshots/claim-draft.png) |
 
 ## Architecture Overview
 
 ```mermaid
 flowchart LR
-    Files["Internal & Carrier Files (CSV / XLSX) or Quick Demo Presets"] --> Worker["Web Worker Parser (PapaParse + SheetJS, UTF-8 BOM safe)"]
-    Worker --> Mapper["Heuristic Column Inference (GHN / GHTK / ViettelPost / EN)"]
-    Mapper --> Norm["Normalization Engine (Tracking, VND Currency, Weight g/kg, Status)"]
-    Norm --> Recon["Reconciliation Engine (COD, Fees, Surcharges, Weight, Status, Duplicates)"]
-    Recon --> Store["Zustand Store & localStorage (Run History + Triage Notes + Rules)"]
-    Store --> Views["Bilingual UI (Dashboard, Wizard, Exceptions, History & Rules)"]
-    Store --> Export["Report Exporter (Safe UTF-8 CSV + Lazy Multi-Sheet XLSX)"]
+    Files["Internal File + Multi-Carrier Batch (CSV / XLSX) or 5-Carrier Demo"] --> Worker["Web Worker Parser (PapaParse + ExcelJS, Legacy .xls Guard)"]
+    Worker --> Detect["Sheet Selector & Auto Header-Row Detection (First 20 Rows)"]
+    Detect --> Mapper["Heuristic Column Inference & Saved Mapping Profiles (GHN/GHTK/VTP/JT/SPX)"]
+    Mapper --> Norm["Normalization Engine (Tracking, VND, Weight g/kg, Multi-Format Dates, Status)"]
+    Norm --> Recon["Reconciliation Engine (Signed COD/Remit/Fee, Surcharge, Delivery Date, Tolerance Isolation)"]
+    Recon --> Store["Zustand Store & IndexedDB opsflow-db (30 Runs, Triage Notes, Profiles, Rules)"]
+    Store --> Views["Bilingual UI + Pagination (Dashboard, Wizard, Exceptions, History & Rules)"]
+    Store --> Export["Claim Draft Generator + Formula-Safe CSV + Styled 3-Sheet ExcelJS XLSX"]
 ```
 
 ## Quick Start
 
-### Prerequisites
+### Try Online (No Install)
+
+Open the static GitHub Pages deployment directly at [https://kinsred.github.io/OpsFlow/](https://kinsred.github.io/OpsFlow/).
+
+### Prerequisites (Local Development)
 
 - Node.js `22+` (tested on Node `24`)
 - npm `10+`
 
-### Install and run
+### Install and run locally
 
 ```bash
 git clone https://github.com/KinSred/OpsFlow.git
@@ -73,51 +82,61 @@ npm run build
 npm run preview
 ```
 
+To build for a subpath deployment such as GitHub Pages:
+
+```bash
+VITE_BASE_PATH=/OpsFlow/ npm run build
+```
+
 ### Try a reconciliation run in 30 seconds
 
-1. **Instant demo**: On `/`, click **All 3 carriers (30 orders)** (or a single carrier preset for GHN, GHTK, or ViettelPost) to populate the Dashboard and Exceptions workspace immediately.
-2. **File upload walkthrough**: Open **New reconciliation** (`/wizard`), download the bundled sample files (`internal_data_sample.xlsx` plus `ghn_statement.csv`, `ghtk_statement.csv`, or `viettelpost_statement.xlsx`), upload both sides, verify the auto-mapped columns, and run the reconciliation.
-3. **Triage and export**: Open **Exceptions** (`/exceptions`), filter by discrepancy type or carrier, update statuses (`Open` / `Investigating` / `Resolved`), save investigation notes, and export a filtered CSV or multi-sheet XLSX report.
+1. **Instant 5-carrier demo**: On `/`, click **All 5 carriers (40 orders)** (or a single preset for GHN, GHTK, ViettelPost, J&T Express, or SPX Express) to load Dashboard KPIs, signed carrier nets, and Exceptions immediately.
+2. **Multi-carrier batch upload walkthrough**: Open **New reconciliation** (`/wizard`), download the bundled samples (`internal_data_sample.xlsx` plus `ghn_statement.csv`, `viettelpost_statement.xlsx`, `jt_statement.csv`, and `spx_statement.csv`), drop multiple carrier statements at once, inspect auto-detected Row 5 headers and 2-sheet switching on `viettelpost_statement.xlsx`, save a Mapping Profile, and run the Web Worker merge.
+3. **Triage, claim & export**: Open **Exceptions** (`/exceptions`), inspect signed variances and optional tolerance notes, update triage statuses (`Open` / `Investigating` / `Resolved`) with persisted audit notes, click **Claim draft** to copy a carrier-grouped dispute email, and export filtered CSV or styled ExcelJS `.xlsx` reports.
 
 ## Default Reconciliation Rules & Configuration
 
-OpsFlow runs client-side with zero required backend services or environment variables. Default tolerance thresholds are defined in [`frontend/src/domain/reconciliation/engine.ts`](frontend/src/domain/reconciliation/engine.ts) and can be customized directly in **History & Rules** (`/history`) or per run in the Wizard (`/wizard`).
+OpsFlow runs client-side with zero required backend services or environment variables. Default tolerance thresholds live in [`frontend/src/domain/reconciliation/engine.ts`](frontend/src/domain/reconciliation/engine.ts) and can be edited in **History & Rules** (`/history`) or per run in the Wizard (`/wizard`).
 
 ### Default tolerance thresholds
 
 | Rule | Default value | Behavior |
 | --- | --- | --- |
-| `cod` | `0 VND` | Exact match required on collected COD amount and net remittance |
-| `shippingFee` | `5,000 VND` | Differences within threshold mark as matched within tolerance; higher deltas flag a fee exception |
-| `surcharge` | `0 VND` | Any unrecorded or mismatched carrier surcharge flags an exception |
+| `cod` | `0 VND` | Exact match required on collected COD amount and net remittance (`totalRemittanceVariance` tracked separately) |
+| `shippingFee` | `5,000 VND` | Differences within threshold log an isolated tolerance note; higher deltas flag a blocking fee exception |
+| `surcharge` | `0 VND` | Compares carrier surcharge against `internalRow.surcharge` and flags variances |
 | `weightGrams` / `weightPercent` | `100 g` / `5%` | Flags billed weight variance after normalizing `kg` and `g` units |
-| `deliveryDateDays` | `1 day` | Allowed calendar-day spread on delivery timestamps |
+| `deliveryDateDays` | `1 day` | Normalizes `DD/MM/YYYY`, `YYYY-MM-DD`, ISO, and Excel dates and flags `DELIVERY_DATE_MISMATCH` beyond allowed days |
 
-### Browser storage keys
+### Browser storage architecture
 
-| `localStorage` key | Purpose |
+| Store / Key | Purpose |
 | --- | --- |
-| `opsflow:locale:v1` | Persisted UI language preference (`en` or `vi`) |
-| `opsflow:sessions:v1` | Persisted reconciliation run history (up to 15 runs), triage notes, and custom default tolerance rules |
+| IndexedDB `opsflow-db` (`kv` store) | Persists up to 30 reconciliation runs, active run selection, triage notes, default tolerance rules, and Saved Mapping Profiles |
+| `localStorage` `opsflow:locale:v1` | Persisted UI language preference (`en` or `vi`) |
+| `localStorage` `opsflow:sessions:v1` | Legacy v1.0 key automatically migrated into IndexedDB `opsflow-db` on first load |
 
 ## Testing & Quality Gates
 
-All verification scripts can be executed from the repository root (`package.json`) or inside `frontend/`:
+GitHub Actions CI (`.github/workflows/ci.yml`) runs security auditing, linting, strict typechecking, unit tests, and production builds on every push and pull request. `.github/workflows/pages.yml` builds with `VITE_BASE_PATH=/OpsFlow/` and deploys to GitHub Pages.
+
+Run all checks locally from the repository root (`package.json`) or inside `frontend/`:
 
 ```bash
-npm run lint       # Oxlint across frontend source files
-npm run typecheck  # Strict TypeScript build check (tsc -b)
-npm run test       # Vitest unit suite (5 test files, 26 tests)
-npm run build      # TypeScript check + Vite production bundle
+npm --prefix frontend audit --audit-level=high  # 0 High / 0 Critical CVEs
+npm run lint                                    # Oxlint across frontend source files
+npm run typecheck                               # Strict TypeScript build check (tsc -b)
+npm run test                                    # Vitest unit suite (7 test files, 43 tests)
+npm run build                                   # TypeScript check + Vite production bundle
 ```
 
-Run all four gates together:
+Run lint, typecheck, unit tests, and build together:
 
 ```bash
 npm run check
 ```
 
-Regenerate the deterministic carrier sample files in `frontend/public/samples/`:
+Regenerate all 7 deterministic carrier sample files in `frontend/public/samples/` using ExcelJS:
 
 ```bash
 npm run samples
@@ -127,23 +146,31 @@ npm run samples
 
 ```text
 OpsFlow/
-├── .github/workflows/ci.yml      # GitHub Actions CI (Node 24: lint, typecheck, test, build)
+├── .github/
+│   ├── ISSUE_TEMPLATE/           # Bug report & feature request templates
+│   ├── workflows/
+│   │   ├── ci.yml                # GitHub Actions CI (Node 24: audit, lint, typecheck, test, build)
+│   │   └── pages.yml             # Automated GitHub Pages build & deployment
+│   ├── dependabot.yml            # Weekly npm & GitHub Actions dependency updates
+│   └── pull_request_template.md
 ├── docs/
-│   └── screenshots/              # Verified desktop EN & VI screenshots
+│   └── screenshots/              # Verified desktop EN & VI screenshots (incl. Claim Draft)
 ├── frontend/
-│   ├── public/samples/           # Bundled internal and GHN/GHTK/ViettelPost sample files
-│   ├── scripts/                  # Deterministic sample generator (generate-samples.mjs)
+│   ├── public/
+│   │   ├── 404.html              # GitHub Pages SPA deep-route redirect
+│   │   └── samples/              # 7 bundled samples (internal + GHN/GHTK/VTP/JT/SPX/combined)
+│   ├── scripts/                  # Deterministic ExcelJS sample generator (generate-samples.mjs)
 │   └── src/
-│       ├── components/           # Layout (sticky sidebar, topbar, quick search) & UI primitives
+│       ├── components/           # Layout (sidebar, topbar, quick search), pagination, batch upload, UI
 │       ├── domain/
-│       │   ├── demo/             # Built-in 3-carrier and per-carrier demo datasets
-│       │   ├── export/           # Formula-safe CSV & lazy multi-sheet XLSX exporter
-│       │   ├── import/           # Parser, Vietnamese/English header inference & normalization
-│       │   └── reconciliation/   # Multi-rule COD, fee, weight, status & duplicate engine
+│       │   ├── demo/             # Built-in 5-carrier and single-carrier demo datasets
+│       │   ├── export/           # Formula-safe CSV, styled ExcelJS XLSX & Claim Draft generator
+│       │   ├── import/           # ExcelJS/CSV parser, header detection, carrier aliases & normalization
+│       │   └── reconciliation/   # Signed-variance, tolerance-isolated, delivery-date & duplicate engine
 │       ├── i18n/                 # Typed EN & VI translations (en.ts, vi.ts, useI18n.ts)
 │       ├── pages/                # Dashboard, Wizard, Exceptions, and History & Rules
-│       ├── store/                # Zustand state & localStorage session persistence
-│       └── workers/              # Off-main-thread CSV/XLSX import Web Worker
+│       ├── store/                # Zustand state, IndexedDB opsflow-db & Saved Mapping Profiles
+│       └── workers/              # Off-main-thread multi-file CSV/XLSX import Web Worker
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── LICENSE
@@ -154,9 +181,9 @@ OpsFlow/
 
 ## Privacy & Data Handling
 
-- **Local-only processing**: Statement parsing, column matching, reconciliation, and XLSX/CSV generation execute completely inside your browser. No order data, recipient names, or financial amounts are transmitted to any backend.
-- **Spreadsheet export hardening**: CSV exports prepend a UTF-8 BOM for clean Vietnamese rendering in Microsoft Excel and neutralize spreadsheet formula prefixes (`=`, `+`, `-`, `@`).
-- **Shared workstation hygiene**: Run history and triage notes are stored in browser `localStorage` (`opsflow:sessions:v1`). Use **Clear history** on `/history` after auditing sensitive statements on a shared computer.
+- **Local-only processing**: Statement parsing, header detection, column matching, reconciliation, claim drafting, and ExcelJS/CSV generation execute completely inside your browser. No order data, recipient names, or financial amounts are transmitted to any server.
+- **Spreadsheet security & export hardening**: OpsFlow uses zero-CVE `exceljs` instead of `xlsx`, blocks legacy binary `.xls` files, prepends a UTF-8 BOM to CSV files for clean Vietnamese display in Microsoft Excel, and neutralizes spreadsheet formula prefixes (`=`, `+`, `-`, `@`) across CSV and XLSX cells.
+- **Shared workstation hygiene**: Run history, triage notes, and saved mapping profiles live locally in browser IndexedDB (`opsflow-db`). Use **Clear history** on `/history` after auditing sensitive statements on a shared computer.
 
 ## Contributing & License
 

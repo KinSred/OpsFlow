@@ -2,58 +2,67 @@
 
 # OpsFlow
 
-[![Phiên bản](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-v1.0.0-0f5e7a)](CHANGELOG.md)
+[![Phiên bản](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-v1.1.0-0f5e7a)](CHANGELOG.md)
+[![Bản chạy thử](https://img.shields.io/badge/ch%E1%BA%A1y%20th%E1%BB%AD-GitHub%20Pages-0284c7)](https://kinsred.github.io/OpsFlow/)
 [![Giấy phép: MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-047857)](LICENSE)
 [![React 19 + TypeScript](https://img.shields.io/badge/React%2019-TypeScript%206-1d4ed8)](frontend/package.json)
-[![Vite 8](https://img.shields.io/badge/Vite-8.2-646cff)](frontend/vite.config.ts)
+[![Vite 8.4](https://img.shields.io/badge/Vite-8.4-646cff)](frontend/vite.config.ts)
 [![CI](https://github.com/KinSred/OpsFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/KinSred/OpsFlow/actions/workflows/ci.yml)
 
 Công cụ đối soát vận đơn và tiền thu hộ COD chạy hoàn toàn trên trình duyệt cho đội ngũ vận hành thương mại điện tử.
 
-Tải lên file xuất đơn hàng nội bộ cùng bảng kê từ GHN, GHTK hoặc ViettelPost ở định dạng CSV hoặc XLSX. OpsFlow tự động nhận diện tên cột, đối soát tiền COD, cước vận chuyển, phụ phí, khối lượng tính cước và trạng thái giao hàng bên trong Web Worker, lưu ghi chú xử lý ngoại lệ ngay trên máy và xuất báo cáo CSV cùng XLSX nhiều trang tính bằng tiếng Việt hoặc tiếng Anh (`EN | VI`).
+**Trải nghiệm bản demo trực tuyến:** [https://kinsred.github.io/OpsFlow/](https://kinsred.github.io/OpsFlow/) (xử lý hoàn toàn trên trình duyệt của bạn; tệp bảng kê không bao giờ rời khỏi máy).
+
+Tải lên file xuất đơn hàng nội bộ cùng một hoặc nhiều bảng kê từ **GHN**, **GHTK**, **ViettelPost**, **J&T Express** hoặc **SPX Express** ở định dạng `.csv` hoặc `.xlsx`. OpsFlow tự động bỏ qua các dòng tiêu đề banner của nhà vận chuyển, nhận diện cột tiếng Việt và tiếng Anh, đối soát tiền COD, tiền đối soát thực nhận, cước vận chuyển, phụ phí, khối lượng tính cước, ngày giao hàng và trạng thái trong Web Worker, lưu phiên làm việc cùng hồ sơ ghép cột trong IndexedDB, tạo mẫu khiếu nại theo hãng chỉ bằng một lần bấm và xuất báo cáo CSV an toàn công thức cùng XLSX nhiều trang tính bằng ExcelJS theo ngôn ngữ tiếng Việt hoặc tiếng Anh (`EN | VI`).
 
 ![Màn hình tổng quan đối soát OpsFlow bằng tiếng Việt](docs/screenshots/dashboard-vi.png)
 
 ## Tính năng chính
 
-- **Chuỗi xử lý bằng Web Worker cục bộ**: Đọc và phân tích bảng kê CSV/XLSX dung lượng tới 15 MB ngoài luồng giao diện chính, hỗ trợ UTF-8 BOM. Toàn bộ tệp nằm trên máy của bạn và không bao giờ tải lên máy chủ ngoài.
-- **Chuyển đổi giao diện song ngữ tức thì (`EN | VI`)**: Chuyển đồng bộ mọi trang, thẻ KPI, biểu đồ, bước tải file, bộ ghép cột, mô tả sai lệch, hộp thoại ghi chú kiểm toán, thông báo và tiêu đề cột xuất CSV/XLSX giữa tiếng Anh và tiếng Việt (lưu tại khóa `localStorage` `opsflow:locale:v1`).
-- **Bộ dữ liệu mẫu chạy nhanh và bảng kê đính kèm**: Nạp ngay bộ dữ liệu 3 hãng vận chuyển (30 đơn nội bộ từ GHN, GHTK, ViettelPost cộng 2 dòng chỉ có trên bảng kê hãng, tạo 32 bản ghi đối soát và 18 ngoại lệ) hoặc từng hãng riêng lẻ, đi kèm 5 tệp `.csv` và `.xlsx` tải xuống trực tiếp trong `frontend/public/samples/`.
-- **Quy trình nhập và ghép cột 4 bước**: Kéo thả song song file nội bộ và bảng kê nhà vận chuyển, tự động nhận diện tiêu đề tiếng Việt/tiếng Anh không xung đột, xem trước giá trị mẫu, chỉnh sửa ngưỡng dung sai và chạy đối soát bằng Web Worker.
-- **Bộ máy đối soát COD và vận đơn đa quy tắc**: Phát hiện sai lệch tiền COD thu hộ, hụt tiền đối soát thực nhận, chênh lệch cước vận chuyển (lỗi chặn so với trong ngưỡng dung sai), phụ phí ngoài dự kiến, sai lệch khối lượng tính cước (tự chuẩn hóa `kg` sang `gram`), lệch trạng thái giao hàng, đơn thiếu ở từng phía, dòng trùng lặp và khóa đối chiếu thiếu hoặc xung đột.
-- **Không gian xử lý ngoại lệ và xuất báo cáo sạch**: Lọc ngoại lệ theo trạng thái xử lý (`Mở`, `Đang kiểm tra`, `Đã xử lý`), nhóm sai lệch, hãng vận chuyển hoặc từ khóa tìm kiếm (hỗ trợ tìm nhanh `Ctrl+K`). Hỗ trợ cập nhật trạng thái hàng loạt, lưu ghi chú kiểm toán từng đơn, xuất CSV có UTF-8 BOM chống chèn công thức bảng tính và xuất XLSX nhiều trang tính (`Tổng hợp`, `Ngoại lệ`, `Tất cả đơn`).
+- **Chuỗi xử lý ExcelJS không lỗ hổng CVE & Web Worker**: Đọc tệp `.csv` và `.xlsx` dung lượng tới 15 MB ngoài luồng giao diện chính bằng PapaParse và `exceljs` (`0 High / 0 Critical` theo `npm audit --audit-level=high`). Tệp nhị phân cũ `.xls` (Excel 97-2003) bị chặn kèm thông báo bảo mật rõ ràng hướng dẫn dùng `.xlsx` hoặc `.csv`. Tệp không bao giờ rời khỏi trình duyệt.
+- **Tự động phát hiện dòng tiêu đề & chọn trang tính**: Quét tối đa 20 dòng đầu của tệp `.xlsx` và `.csv` qua `detectHeaderRow()` để tự động bỏ qua dòng tiêu đề/banner trên bảng kê nhà vận chuyển Việt Nam, đồng thời cho phép chọn trang tính hoặc chỉnh dòng tiêu đề ngay trong quy trình nhập tệp.
+- **Tải gộp nhiều bảng kê vận chuyển (5 hãng lớn tại Việt Nam)**: Đưa vào hàng đợi, ghép cột và gộp đồng thời nhiều tệp từ **GHN**, **GHTK**, **ViettelPost**, **J&T Express (`JT`)** và **SPX Express (`SPX`)** trong một phiên đối soát duy nhất, bổ sung bộ bí danh tên cột của Sapo, KiotViet, Haravan và Shopee.
+- **Giao diện song ngữ tức thì (`EN | VI`) & bộ mẫu 5 hãng**: Chuyển đồng bộ mọi trang, thẻ KPI, biểu đồ, bước tải file, danh sách ghép cột, giải thích sai lệch, mẫu khiếu nại, thông báo và tiêu đề báo cáo xuất giữa tiếng Việt và tiếng Anh (`opsflow:locale:v1`). Tích hợp bộ mẫu nhanh 5 hãng (`40` đơn nội bộ + `2` dòng chỉ có trên bảng kê hãng = `42` bản ghi đối soát: `18` khớp tuyệt đối, `3` trong dung sai được tách riêng, `21` đơn ngoại lệ / `22` lỗi chặn) cùng 7 tệp mẫu tải về trong `frontend/public/samples/`.
+- **Bộ máy đối soát chuẩn kế toán**: Tính chênh lệch có dấu (`hãng - nội bộ`: số âm = thiếu tiền / hãng nợ shop, số dương = thu thừa / tính cước cao hơn), tách riêng ghi chú trong dung sai (`isWithinTolerance: true`) khỏi số lỗi chặn và tổng lệch tài chính, tách `COD_REMITTANCE_MISMATCH` khỏi `COD_MISMATCH` để tránh cộng trùng, so sánh phụ phí nội bộ, chuẩn hóa khối lượng `kg`/`g` và ngày đa định dạng (`DD/MM/YYYY`, `YYYY-MM-DD`, ISO, số serial Excel) cho quy tắc `DELIVERY_DATE_MISMATCH`, đồng thời phát hiện đơn thiếu và dòng trùng.
+- **Lưu trữ IndexedDB & Hồ sơ ghép cột tái sử dụng**: Lưu tối đa 30 phiên đối soát, ghi chú xử lý ngoại lệ, quy tắc dung sai tùy chỉnh và Hồ sơ ghép cột (`lưu`, `áp dụng`, `xóa`) trong IndexedDB (`opsflow-db`), tự động di chuyển dữ liệu v1.0 cũ từ `localStorage` và hiện cảnh báo rõ ràng nếu lưu trữ trình duyệt gặp lỗi.
+- **Xử lý ngoại lệ, phân trang, mẫu khiếu nại 1 chạm & xuất ExcelJS định dạng sẵn**: Phân trang bảng Tổng hợp đơn và bảng Ngoại lệ (`25 / 50 / 100` dòng/trang), bật/tắt ghi chú trong dung sai mà không làm sai lệch số lỗi chặn, sao chép nội dung khiếu nại gom theo từng hãng chỉ bằng một lần bấm, và xuất CSV UTF-8 BOM an toàn công thức hoặc tệp XLSX 3 trang tính bằng ExcelJS tải lười (`Tổng hợp`, `Ngoại lệ`, `Tất cả đơn` có tiêu đề `#0F5E7A`, cố định dòng đầu, bộ lọc tự động và định dạng VND / `+/-`).
 
 ## Ảnh chụp màn hình
 
-| Tổng quan đối soát (Tiếng Anh) | Màn hình ghép cột bảng kê |
+| Tổng quan đối soát (Tiếng Anh) | Ghép cột đa hãng & tự nhận diện dòng tiêu đề |
 | --- | --- |
-| ![Giao diện tổng quan OpsFlow tiếng Anh](docs/screenshots/dashboard-en.png) | ![Màn hình tự động ghép cột bảng kê](docs/screenshots/wizard-mapping.png) |
+| ![Giao diện tổng quan OpsFlow tiếng Anh](docs/screenshots/dashboard-en.png) | ![Màn hình ghép cột đa hãng và chọn trang tính](docs/screenshots/wizard-mapping.png) |
 
-| Không gian xử lý ngoại lệ và ghi chú kiểm toán |
-| --- |
-| ![Không gian xử lý ngoại lệ](docs/screenshots/exceptions-triage.png) |
+| Không gian xử lý ngoại lệ & chênh lệch có dấu | Tạo mẫu khiếu nại hãng vận chuyển 1 chạm |
+| --- | --- |
+| ![Không gian xử lý ngoại lệ](docs/screenshots/exceptions-triage.png) | ![Hộp thoại mẫu khiếu nại hãng vận chuyển](docs/screenshots/claim-draft.png) |
 
 ## Kiến trúc tổng quan
 
 ```mermaid
 flowchart LR
-    Files["File nội bộ & Bảng kê hãng (CSV / XLSX) hoặc Bộ mẫu nhanh"] --> Worker["Web Worker Parser (PapaParse + SheetJS, hỗ trợ UTF-8 BOM)"]
-    Worker --> Mapper["Tự động nhận diện cột (GHN / GHTK / ViettelPost / EN)"]
-    Mapper --> Norm["Chuẩn hóa dữ liệu (Mã vận đơn, Tiền VND, Khối lượng g/kg, Trạng thái)"]
-    Norm --> Recon["Bộ máy đối soát (COD, Cước phí, Phụ phí, Khối lượng, Trạng thái, Trùng lặp)"]
-    Recon --> Store["Zustand Store & localStorage (Lịch sử chạy + Ghi chú + Quy tắc)"]
-    Store --> Views["Giao diện song ngữ (Tổng quan, Đối soát mới, Ngoại lệ, Lịch sử & Quy tắc)"]
-    Store --> Export["Xuất báo cáo (CSV UTF-8 an toàn + XLSX nhiều trang tính tải lười)"]
+    Files["File nội bộ + Nhiều bảng kê hãng (CSV / XLSX) hoặc Mẫu 5 hãng"] --> Worker["Web Worker Parser (PapaParse + ExcelJS, Chặn .xls cũ)"]
+    Worker --> Detect["Chọn trang tính & Tự nhận diện dòng tiêu đề (20 dòng đầu)"]
+    Detect --> Mapper["Tự ghép cột & Hồ sơ ghép cột đã lưu (GHN/GHTK/VTP/JT/SPX)"]
+    Mapper --> Norm["Chuẩn hóa dữ liệu (Mã vận đơn, VND, Khối lượng g/kg, Ngày đa định dạng, Trạng thái)"]
+    Norm --> Recon["Bộ máy đối soát (COD/Đối soát/Cước có dấu, Phụ phí, Ngày giao, Tách dung sai)"]
+    Recon --> Store["Zustand Store & IndexedDB opsflow-db (30 phiên, Ghi chú, Hồ sơ, Quy tắc)"]
+    Store --> Views["Giao diện song ngữ + Phân trang (Tổng quan, Đối soát mới, Ngoại lệ, Lịch sử & Quy tắc)"]
+    Store --> Export["Mẫu khiếu nại + CSV an toàn công thức + XLSX 3 trang tính ExcelJS"]
 ```
 
 ## Khởi chạy nhanh
 
-### Yêu cầu môi trường
+### Dùng ngay trên trình duyệt (Không cần cài đặt)
+
+Mở trực tiếp bản triển khai tĩnh trên GitHub Pages tại [https://kinsred.github.io/OpsFlow/](https://kinsred.github.io/OpsFlow/).
+
+### Yêu cầu môi trường (Phát triển cục bộ)
 
 - Node.js `22+` (đã kiểm thử trên Node `24`)
 - npm `10+`
 
-### Cài đặt và chạy
+### Cài đặt và chạy cục bộ
 
 ```bash
 git clone https://github.com/KinSred/OpsFlow.git
@@ -73,51 +82,61 @@ npm run build
 npm run preview
 ```
 
+Để đóng gói cho đường dẫn con như GitHub Pages:
+
+```bash
+VITE_BASE_PATH=/OpsFlow/ npm run build
+```
+
 ### Trải nghiệm một phiên đối soát trong 30 giây
 
-1. **Dùng dữ liệu mẫu nhanh**: Tại màn hình `/`, nhấn **Tổng hợp 3 hãng (30 đơn)** (hoặc chọn riêng mẫu GHN, GHTK, ViettelPost) để nạp ngay dữ liệu cho Tổng quan và Bảng ngoại lệ.
-2. **Thử tải tệp thật**: Mở **Đối soát mới** (`/wizard`), tải các file mẫu đi kèm (`internal_data_sample.xlsx` cùng `ghn_statement.csv`, `ghtk_statement.csv` hoặc `viettelpost_statement.xlsx`), tải lên cả hai phía, kiểm tra cột đã tự ghép và chạy đối soát.
-3. **Xử lý và xuất báo cáo**: Mở **Xử lý ngoại lệ** (`/exceptions`), lọc theo loại sai lệch hoặc nhà vận chuyển, cập nhật trạng thái (`Mở` / `Đang kiểm tra` / `Đã xử lý`), lưu ghi chú đối chiếu và xuất báo cáo CSV hoặc XLSX nhiều trang tính.
+1. **Dùng dữ liệu mẫu 5 hãng**: Tại màn hình `/`, nhấn **Tổng hợp 5 hãng (40 đơn)** (hoặc chọn riêng GHN, GHTK, ViettelPost, J&T Express, SPX Express) để nạp ngay KPI tổng quan, bảng chênh lệch có dấu theo hãng và danh sách ngoại lệ.
+2. **Thử tải gộp nhiều bảng kê thật**: Mở **Đối soát mới** (`/wizard`), tải các tệp mẫu đi kèm (`internal_data_sample.xlsx` cùng `ghn_statement.csv`, `viettelpost_statement.xlsx`, `jt_statement.csv`, `spx_statement.csv`), kéo thả nhiều bảng kê cùng lúc, xem OpsFlow tự nhận diện tiêu đề ở Dòng 5 và chuyển 2 trang tính trên `viettelpost_statement.xlsx`, lưu một Hồ sơ ghép cột rồi chạy gộp trên Web Worker.
+3. **Xử lý, tạo khiếu nại và xuất báo cáo**: Mở **Xử lý ngoại lệ** (`/exceptions`), kiểm tra chênh lệch có dấu và tùy chọn hiển thị ghi chú dung sai, cập nhật trạng thái (`Mở` / `Đang kiểm tra` / `Đã xử lý`) kèm ghi chú kiểm toán, nhấn **Mẫu khiếu nại** để sao chép nội dung gửi hãng, và xuất báo cáo CSV hoặc XLSX ExcelJS định dạng sẵn.
 
 ## Quy tắc đối soát mặc định và cấu hình
 
-OpsFlow chạy hoàn toàn phía trình duyệt, không cần máy chủ backend hay biến môi trường. Các ngưỡng dung sai mặc định được định nghĩa trong [`frontend/src/domain/reconciliation/engine.ts`](frontend/src/domain/reconciliation/engine.ts) và có thể tùy chỉnh trực tiếp tại mục **Lịch sử & Quy tắc** (`/history`) hoặc theo từng phiên ở màn hình Đối soát mới (`/wizard`).
+OpsFlow chạy hoàn toàn phía trình duyệt, không cần máy chủ backend hay biến môi trường. Các ngưỡng dung sai mặc định được định nghĩa trong [`frontend/src/domain/reconciliation/engine.ts`](frontend/src/domain/reconciliation/engine.ts) và có thể chỉnh sửa tại mục **Lịch sử & Quy tắc** (`/history`) hoặc theo từng phiên ở màn hình Đối soát mới (`/wizard`).
 
 ### Ngưỡng dung sai mặc định
 
 | Quy tắc | Giá trị mặc định | Cách xử lý |
 | --- | --- | --- |
-| `cod` | `0 ₫` | Yêu cầu khớp tuyệt đối tiền thu hộ COD và tiền đối soát thực nhận |
-| `shippingFee` | `5.000 ₫` | Chênh lệch trong ngưỡng được xếp khớp trong dung sai; vượt ngưỡng sẽ báo lỗi lệch cước |
-| `surcharge` | `0 ₫` | Mọi khoản phụ phí phát sinh hoặc sai lệch đều tạo ngoại lệ |
+| `cod` | `0 ₫` | Yêu cầu khớp tuyệt đối tiền thu hộ COD và tiền đối soát thực nhận (`totalRemittanceVariance` theo dõi tách biệt) |
+| `shippingFee` | `5.000 ₫` | Chênh lệch trong ngưỡng tạo ghi chú dung sai tách riêng; vượt ngưỡng sẽ tạo lỗi lệch cước chặn |
+| `surcharge` | `0 ₫` | So sánh phụ phí của hãng với cột `surcharge` nội bộ và báo ngoại lệ khi có chênh lệch |
 | `weightGrams` / `weightPercent` | `100 g` / `5%` | Cảnh báo sai lệch khối lượng tính cước sau khi quy đổi thống nhất đơn vị `kg` và `g` |
-| `deliveryDateDays` | `1 ngày` | Khoảng chênh ngày giao hàng cho phép giữa nội bộ và hãng |
+| `deliveryDateDays` | `1 ngày` | Chuẩn hóa ngày `DD/MM/YYYY`, `YYYY-MM-DD`, ISO, số Excel và báo `DELIVERY_DATE_MISMATCH` khi vượt ngưỡng |
 
-### Khóa lưu trữ trên trình duyệt
+### Kiến trúc lưu trữ trên trình duyệt
 
-| Khóa `localStorage` | Mục đích |
+| Kho lưu trữ / Khóa | Mục đích |
 | --- | --- |
-| `opsflow:locale:v1` | Lưu ngôn ngữ giao diện đã chọn (`en` hoặc `vi`) |
-| `opsflow:sessions:v1` | Lưu lịch sử các phiên đối soát (tối đa 15 phiên), ghi chú xử lý ngoại lệ và quy tắc dung sai mặc định |
+| IndexedDB `opsflow-db` (bảng `kv`) | Lưu tối đa 30 phiên đối soát, phiên đang mở, ghi chú xử lý ngoại lệ, quy tắc dung sai và Hồ sơ ghép cột đã lưu |
+| `localStorage` `opsflow:locale:v1` | Lưu ngôn ngữ giao diện đã chọn (`en` hoặc `vi`) |
+| `localStorage` `opsflow:sessions:v1` | Khóa cũ của bản v1.0, tự động di chuyển sang IndexedDB `opsflow-db` ngay lần mở đầu tiên |
 
 ## Kiểm thử và cổng chất lượng
 
-Tất cả lệnh kiểm tra đều có thể chạy từ thư mục gốc (`package.json`) hoặc bên trong thư mục `frontend/`:
+GitHub Actions CI (`.github/workflows/ci.yml`) chạy kiểm tra lỗ hổng bảo mật, lint, kiểu nghiêm ngặt, unit test và build production trên mọi lượt push và pull request. Quy trình `.github/workflows/pages.yml` đóng gói với `VITE_BASE_PATH=/OpsFlow/` và triển khai lên GitHub Pages.
+
+Chạy toàn bộ kiểm tra cục bộ từ thư mục gốc (`package.json`) hoặc bên trong `frontend/`:
 
 ```bash
-npm run lint       # Kiểm tra mã bằng Oxlint trên mã nguồn frontend
-npm run typecheck  # Kiểm tra kiểu TypeScript nghiêm ngặt (tsc -b)
-npm run test       # Bộ unit test Vitest (5 tệp kiểm thử, 26 bài test)
-npm run build      # Kiểm tra TypeScript + đóng gói production bằng Vite
+npm --prefix frontend audit --audit-level=high  # 0 lỗ hổng mức Cao / Nghiêm trọng
+npm run lint                                    # Kiểm tra mã bằng Oxlint trên mã nguồn frontend
+npm run typecheck                               # Kiểm tra kiểu TypeScript nghiêm ngặt (tsc -b)
+npm run test                                    # Bộ unit test Vitest (7 tệp kiểm thử, 43 bài test)
+npm run build                                   # Kiểm tra TypeScript + đóng gói production bằng Vite
 ```
 
-Chạy gộp toàn bộ 4 bước kiểm tra:
+Chạy gộp lint, typecheck, unit test và build:
 
 ```bash
 npm run check
 ```
 
-Tạo lại các tệp bảng kê mẫu tất định trong `frontend/public/samples/`:
+Tạo lại cả 7 tệp bảng kê mẫu tất định trong `frontend/public/samples/` bằng ExcelJS:
 
 ```bash
 npm run samples
@@ -127,23 +146,31 @@ npm run samples
 
 ```text
 OpsFlow/
-├── .github/workflows/ci.yml      # GitHub Actions CI (Node 24: lint, typecheck, test, build)
+├── .github/
+│   ├── ISSUE_TEMPLATE/           # Mẫu báo lỗi và đề xuất tính năng
+│   ├── workflows/
+│   │   ├── ci.yml                # GitHub Actions CI (Node 24: audit, lint, typecheck, test, build)
+│   │   └── pages.yml             # Tự động đóng gói và triển khai GitHub Pages
+│   ├── dependabot.yml            # Tự động cập nhật gói npm và GitHub Actions hằng tuần
+│   └── pull_request_template.md
 ├── docs/
-│   └── screenshots/              # Ảnh chụp màn hình desktop EN & VI đã xác minh
+│   └── screenshots/              # Ảnh chụp màn hình desktop EN & VI đã xác minh (gồm Mẫu khiếu nại)
 ├── frontend/
-│   ├── public/samples/           # Các tệp mẫu nội bộ và bảng kê GHN/GHTK/ViettelPost đi kèm
-│   ├── scripts/                  # Script sinh tệp mẫu tất định (generate-samples.mjs)
+│   ├── public/
+│   │   ├── 404.html              # Chuyển hướng đường dẫn sâu SPA cho GitHub Pages
+│   │   └── samples/              # 7 tệp mẫu đi kèm (nội bộ + GHN/GHTK/VTP/JT/SPX/tổng hợp)
+│   ├── scripts/                  # Script sinh tệp mẫu tất định bằng ExcelJS (generate-samples.mjs)
 │   └── src/
-│       ├── components/           # Bố cục (sidebar cố định, thanh trên, tìm nhanh) và thành phần UI
+│       ├── components/           # Bố cục (sidebar, thanh trên, tìm nhanh), phân trang, tải đa tệp, UI
 │       ├── domain/
-│       │   ├── demo/             # Bộ dữ liệu mẫu tổng hợp 3 hãng và từng hãng
-│       │   ├── export/           # Bộ xuất CSV an toàn công thức và XLSX nhiều trang tính tải lười
-│       │   ├── import/           # Bộ đọc tệp, tự động nhận diện cột VI/EN và chuẩn hóa dữ liệu
-│       │   └── reconciliation/   # Bộ máy đối soát COD, cước phí, khối lượng, trạng thái và trùng lặp
+│       │   ├── demo/             # Bộ dữ liệu mẫu tổng hợp 5 hãng và từng hãng riêng
+│       │   ├── export/           # Bộ xuất CSV an toàn, XLSX ExcelJS định dạng sẵn và Mẫu khiếu nại
+│       │   ├── import/           # Bộ đọc ExcelJS/CSV, tự nhận diện tiêu đề, bí danh hãng và chuẩn hóa
+│       │   └── reconciliation/   # Bộ máy đối soát lệch có dấu, tách dung sai, ngày giao và trùng lặp
 │       ├── i18n/                 # Bản dịch EN & VI có kiểm tra kiểu (en.ts, vi.ts, useI18n.ts)
 │       ├── pages/                # Tổng quan, Đối soát mới, Ngoại lệ, Lịch sử & Quy tắc
-│       ├── store/                # Trạng thái Zustand và lưu phiên cục bộ bằng localStorage
-│       └── workers/              # Web Worker nhập tệp CSV/XLSX ngoài luồng chính
+│       ├── store/                # Trạng thái Zustand, IndexedDB opsflow-db và Hồ sơ ghép cột
+│       └── workers/              # Web Worker nhập đa tệp CSV/XLSX ngoài luồng chính
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── LICENSE
@@ -154,9 +181,9 @@ OpsFlow/
 
 ## Quyền riêng tư và xử lý dữ liệu
 
-- **Xử lý cục bộ hoàn toàn**: Toàn bộ quá trình đọc file, ghép cột, đối soát và tạo file xuất XLSX/CSV diễn ra ngay trên trình duyệt của bạn. Không có dữ liệu đơn hàng, tên người nhận hay số tiền nào được gửi ra máy chủ bên ngoài.
-- **Bảo vệ tệp xuất bảng tính**: Tệp CSV xuất ra được gắn UTF-8 BOM để hiển thị đúng tiếng Việt trong Microsoft Excel và tự động vô hiệu hóa tiền tố công thức (`=`, `+`, `-`, `@`).
-- **An toàn trên máy dùng chung**: Lịch sử phiên và ghi chú kiểm toán được lưu trong `localStorage` (`opsflow:sessions:v1`). Hãy nhấn **Xóa lịch sử** tại trang `/history` sau khi đối soát dữ liệu nhạy cảm trên máy tính dùng chung.
+- **Xử lý cục bộ hoàn toàn**: Toàn bộ quá trình đọc file, phát hiện dòng tiêu đề, ghép cột, đối soát, tạo mẫu khiếu nại và xuất ExcelJS/CSV diễn ra ngay trên trình duyệt của bạn. Không có dữ liệu đơn hàng, tên người nhận hay số tiền nào được gửi ra máy chủ bên ngoài.
+- **Bảo mật bảng tính và tệp xuất**: OpsFlow dùng `exceljs` không lỗ hổng CVE thay cho `xlsx`, chặn tệp nhị phân cũ `.xls`, gắn UTF-8 BOM cho tệp CSV để hiển thị đúng tiếng Việt trong Microsoft Excel và vô hiệu hóa tiền tố công thức (`=`, `+`, `-`, `@`) trên cả ô CSV và XLSX.
+- **An toàn trên máy dùng chung**: Lịch sử phiên, ghi chú kiểm toán và hồ sơ ghép cột được lưu cục bộ trong IndexedDB (`opsflow-db`). Hãy nhấn **Xóa lịch sử** tại trang `/history` sau khi đối soát dữ liệu nhạy cảm trên máy tính dùng chung.
 
 ## Đóng góp và giấy phép
 
