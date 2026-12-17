@@ -1,24 +1,25 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: "default" | "secondary" | "destructive" | "outline" | "success" | "warning"
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  variant?: "default" | "secondary" | "destructive" | "outline" | "success" | "warning" | "info"
 }
 
 function Badge({ className, variant = "default", ...props }: BadgeProps) {
-  const variantClasses = {
-    default: "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-    secondary: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-    destructive: "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-    success: "border-transparent bg-primary/20 text-primary hover:bg-primary/30",
-    warning: "border-transparent bg-warning text-warning-foreground hover:bg-warning/80",
-    outline: "text-foreground",
+  const variantClasses: Record<NonNullable<BadgeProps["variant"]>, string> = {
+    default: "border-transparent bg-primary text-primary-foreground",
+    secondary: "border-border bg-secondary text-secondary-foreground",
+    destructive: "border-red-200 bg-red-50 text-red-800",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    warning: "border-amber-200 bg-amber-50 text-amber-900",
+    info: "border-sky-200 bg-sky-50 text-sky-900",
+    outline: "border-border bg-card text-foreground",
   }
 
   return (
-    <div
+    <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium leading-4 whitespace-nowrap",
         variantClasses[variant],
         className
       )}

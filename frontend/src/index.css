@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-border: hsl(var(--border));
@@ -22,94 +25,82 @@
   --color-card-foreground: hsl(var(--card-foreground));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
-  --color-ai: hsl(var(--ai));
-  --color-ai-foreground: hsl(var(--ai-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
   --radius: var(--radius);
 }
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    /* Operational Ledger Palette — Quiet neutral paper, slate ink, maritime teal-blue accent */
+    --background: 210 25% 97.5%;      /* #F7F9FB warm ledger paper */
+    --foreground: 222 47% 11%;        /* #0F172A deep slate ink */
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
- 
+    --card: 0 0% 100%;                /* #FFFFFF crisp sheet */
+    --card-foreground: 222 47% 11%;
+
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
- 
-    --primary: 153 60% 53%; /* Signal Lime / Electric Mint */
-    --primary-foreground: 210 40% 98%;
- 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
- 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
- 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
- 
-    --destructive: 0 84.2% 60.2%; /* Coral */
-    --destructive-foreground: 210 40% 98%;
+    --popover-foreground: 222 47% 11%;
 
-    --warning: 38 92% 50%; /* Amber */
-    --warning-foreground: 48 96% 89%;
-    
-    --ai: 262 80% 50%; /* Violet */
-    --ai-foreground: 210 40% 98%;
- 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 153 60% 53%;
- 
+    --primary: 196 78% 27%;           /* #0F5E7A maritime teal-blue (7.1:1 on white) */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 22% 94%;         /* #ECF1F6 quiet neutral surface */
+    --secondary-foreground: 222 47% 11%;
+
+    --muted: 210 20% 95%;             /* #EFF3F7 */
+    --muted-foreground: 215 19% 40%;  /* #52627A (6.0:1 on white) */
+
+    --accent: 204 33% 93%;            /* #E6EEF4 subtle hover tint */
+    --accent-foreground: 222 47% 11%;
+
+    --destructive: 0 72% 42%;         /* #B91C1C crimson ledger (6.4:1 on white) */
+    --destructive-foreground: 0 0% 100%;
+
+    --warning: 32 95% 36%;            /* #B45309 ochre amber (5.0:1 on white) */
+    --warning-foreground: 0 0% 100%;
+
+    --success: 161 93% 24%;           /* #047857 emerald ledger (5.4:1 on white) */
+    --success-foreground: 0 0% 100%;
+
+    --border: 214 23% 88%;            /* #DAE2EC hairline */
+    --input: 214 23% 85%;
+    --ring: 196 78% 27%;
+
     --radius: 0.5rem;
   }
- 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
- 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
- 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
- 
-    --primary: 153 60% 53%;
-    --primary-foreground: 222.2 47.4% 11.2%;
- 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
- 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
- 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
- 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
- 
-    --warning: 38 92% 50%;
-    --warning-foreground: 48 96% 89%;
-    
-    --ai: 262 80% 50%;
-    --ai-foreground: 210 40% 98%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 153 60% 53%;
-  }
-}
- 
-@layer base {
   * {
     @apply border-border;
   }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1;
     font-variant-numeric: tabular-nums;
+    overflow-x: hidden;
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }

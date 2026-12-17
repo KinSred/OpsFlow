@@ -1,17 +1,24 @@
+import { useState } from "react"
 import { Outlet } from "react-router-dom"
 import { Sidebar } from "./Sidebar"
 import { Header } from "./Header"
+import { ToastContainer } from "@/components/ui/ToastContainer"
 
 export function AppShell() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar />
+    <div className="flex min-h-screen w-full bg-background text-foreground">
+      <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0">
-        <Header />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <Outlet />
+        <Header onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+        <main className="flex-1 min-w-0">
+          <div className="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-7">
+            <Outlet />
+          </div>
         </main>
       </div>
+      <ToastContainer />
     </div>
   )
 }

@@ -1,57 +1,73 @@
 import type { ParseResult } from "../../domain/import/ImportEngine"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table"
-import { FileSpreadsheet, Layers } from "lucide-react"
+import { FileSpreadsheet, Layers, Rows3 } from "lucide-react"
+import { formatTemplate, useI18n } from "@/i18n/useI18n"
 
 interface DataPreviewProps {
   parseResult: ParseResult | null
 }
 
 export function DataPreview({ parseResult }: DataPreviewProps) {
+  const { t } = useI18n()
   if (!parseResult) return null
 
   const { metadata, preview, totalRows } = parseResult
 
   return (
-    <div className="space-y-6">
-      <div className="flex gap-4 p-4 border rounded-lg bg-muted/20">
-        <div className="flex items-center gap-3 w-1/3">
-          <div className="p-2 bg-primary/10 rounded text-primary">
-            <FileSpreadsheet className="w-5 h-5" />
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="flex items-center gap-3 p-3.5 rounded-xl border border-border bg-muted/20">
+          <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+            <FileSpreadsheet className="w-4 h-4" />
           </div>
-          <div>
-            <div className="text-sm text-muted-foreground">Tệp tin</div>
-            <div className="font-medium truncate" title={metadata.filename}>{metadata.filename}</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 w-1/3 border-l pl-4">
-          <div className="p-2 bg-primary/10 rounded text-primary">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-sm text-muted-foreground">Kích thước</div>
-            <div className="font-medium">{(metadata.size / 1024).toFixed(1)} KB</div>
+          <div className="min-w-0">
+            <div className="text-xs text-muted-foreground">{t.wizard.previewFileLabel}</div>
+            <div className="text-sm font-medium text-foreground truncate" title={metadata.filename}>
+              {metadata.filename}
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-3 w-1/3 border-l pl-4">
-          <div className="p-2 bg-primary/10 rounded text-primary">
-            <Layers className="w-5 h-5" />
+
+        <div className="flex items-center gap-3 p-3.5 rounded-xl border border-border bg-muted/20">
+          <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+            <Layers className="w-4 h-4" />
           </div>
           <div>
-            <div className="text-sm text-muted-foreground">Tổng dòng (ước tính)</div>
-            <div className="font-medium">{totalRows.toLocaleString()} dòng</div>
+            <div className="text-xs text-muted-foreground">{t.wizard.previewSizeLabel}</div>
+            <div className="text-sm font-medium font-mono-code text-foreground">
+              {(metadata.size / 1024).toFixed(1)} KB
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3.5 rounded-xl border border-border bg-muted/20">
+          <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+            <Rows3 className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs text-muted-foreground">{t.wizard.previewRowsLabel}</div>
+            <div className="text-sm font-medium font-mono-code text-foreground">
+              {totalRows.toLocaleString()}
+            </div>
           </div>
         </div>
       </div>
 
-      <div>
-        <h3 className="text-sm font-semibold mb-3">Dữ liệu mẫu (50 dòng đầu)</h3>
-        <div className="border rounded-md max-h-[400px] overflow-auto relative">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-foreground">{t.wizard.previewTitle}</h3>
+          <span className="text-xs text-muted-foreground">
+            {formatTemplate(t.wizard.previewFirstRows, { count: preview.rows.length })}
+          </span>
+        </div>
+
+        <div className="border border-border rounded-xl max-h-[340px] overflow-auto bg-card">
           <Table>
-            <TableHeader className="bg-muted/50 sticky top-0 z-10 shadow-sm">
+            <TableHeader className="sticky top-0 z-10">
               <TableRow>
                 {preview.columns.map((col, i) => (
-                  <TableHead key={i} className="whitespace-nowrap font-semibold">
-                    {col || `Cột ${i+1}`}
+                  <TableHead key={i} className="whitespace-nowrap">
+                    {col || `#${i + 1}`}
                   </TableHead>
                 ))}
               </TableRow>
@@ -59,8 +75,11 @@ export function DataPreview({ parseResult }: DataPreviewProps) {
             <TableBody>
               {preview.rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={preview.columns.length} className="text-center h-24 text-muted-foreground">
-                    Không có dữ liệu
+                  <TableCell
+                    colSpan={Math.max(1, preview.columns.length)}
+                    className="text-center h-20 text-xs text-muted-foreground"
+                  >
+                    {t.wizard.previewNoData}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -68,10 +87,17 @@ export function DataPreview({ parseResult }: DataPreviewProps) {
                   <TableRow key={rIdx}>
                     {preview.columns.map((col, cIdx) => {
                       const val = row[col]
-                      const isEmpty = val === null || val === undefined || val === ""
+                      const isEmpty = val === null || val === undefined || String(val).trim() === ""
                       return (
-                        <TableCell key={cIdx} className={isEmpty ? "bg-warning/10 text-muted-foreground italic" : "whitespace-nowrap"}>
-                          {isEmpty ? "Trống" : String(val).substring(0, 50)}
+                        <TableCell
+                          key={cIdx}
+                          className={
+                            isEmpty
+                              ? "text-xs text-muted-foreground/70 bg-muted/30"
+                              : "text-xs whitespace-nowrap font-mono-code"
+                          }
+                        >
+                          {isEmpty ? t.wizard.previewEmptyCell : String(val).slice(0, 60)}
                         </TableCell>
                       )
                     })}

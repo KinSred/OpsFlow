@@ -1,21 +1,43 @@
-import { useState, useRef } from "react"
+import { useRef, useState } from "react"
 import { UploadCloud, FileSpreadsheet, FileText, CheckCircle2, AlertCircle } from "lucide-react"
 import { Button } from "../ui/button"
 import { Progress } from "../ui/progress"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/i18n/useI18n"
 
 interface UploadZoneProps {
+  id: string
+  title: string
+  description: string
   file: File | null
   isProcessing: boolean
   progress: number
   error: string | null
   onFileSelect: (file: File) => void
   onReset: () => void
+  onValidationError?: (message: string) => void
 }
 
-export function UploadZone({ file, isProcessing, progress, error, onFileSelect, onReset }: UploadZoneProps) {
+const MAX_FILE_BYTES = 15 * 1024 * 1024
+
+export function UploadZone({
+  id,
+  title,
+  description,
+  file,
+  isProcessing,
+  progress,
+  error,
+  onFileSelect,
+  onReset,
+  onValidationError,
+}: UploadZoneProps) {
+  const { t } = useI18n()
   const [isDragging, setIsDragging] = useState(false)
+  const [localError, setLocalError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const activeError = error || localError
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
@@ -27,17 +49,18 @@ export function UploadZone({ file, isProcessing, progress, error, onFileSelect, 
   }
 
   const validateAndSetFile = (selectedFile: File) => {
-    // Demo validation
-    if (selectedFile.size > 10 * 1024 * 1024) {
-      alert("File quá lớn! Vui lòng chọn file dưới 10MB.")
+    setLocalError(null)
+    if (selectedFile.size > MAX_FILE_BYTES) {
+      setLocalError(t.wizard.fileTooLargeError)
+      onValidationError?.(t.wizard.fileTooLargeError)
       return
     }
-    const ext = selectedFile.name.split('.').pop()?.toLowerCase()
-    if (!['csv', 'xlsx', 'xls'].includes(ext || '')) {
-      alert("Định dạng không hỗ trợ. Vui lòng chọn file Excel hoặc CSV.")
+    const ext = selectedFile.name.split(".").pop()?.toLowerCase() ?? ""
+    if (!["csv", "xlsx", "xls"].includes(ext)) {
+      setLocalError(t.wizard.unsupportedFormatError)
+      onValidationError?.(t.wizard.unsupportedFormatError)
       return
     }
-    
     onFileSelect(selectedFile)
   }
 
@@ -52,60 +75,97 @@ export function UploadZone({ file, isProcessing, progress, error, onFileSelect, 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       validateAndSetFile(e.target.files[0])
+      e.target.value = ""
     }
   }
 
   if (file) {
-    const isError = error !== null
+    const isError = activeError !== null
     const isSuccess = !isProcessing && !isError && progress === 100
 
     return (
-      <div className={cn(
-        "border rounded-lg p-6 bg-card transition-all",
-        isError ? "border-destructive/50" : isSuccess ? "border-primary/50" : "border-border"
-      )}>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center space-x-4">
-            <div className={cn(
-              "p-3 rounded-full",
-              isError ? "bg-destructive/10 text-destructive" : isSuccess ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-            )}>
-              {file.name.endsWith('.csv') ? <FileText className="w-6 h-6" /> : <FileSpreadsheet className="w-6 h-6" />}
-            </div>
-            <div>
-              <p className="font-medium">{file.name}</p>
-              <p className="text-sm text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+      <div
+        className={cn(
+          "rounded-xl border p-4 bg-card space-y-4 transition-colors duration-150",
+          isError ? "border-red-300" : isSuccess ? "border-emerald-300" : "border-border"
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-muted-foreground">{title}</div>
+            <div className="mt-1.5 flex items-center gap-2.5 min-w-0">
+              <div
+                className={cn(
+                  "p-2 rounded-lg shrink-0",
+                  isError
+                    ? "bg-red-50 text-red-700"
+                    : isSuccess
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-muted text-muted-foreground"
+                )}
+              >
+                {file.name.toLowerCase().endsWith(".csv") ? (
+                  <FileText className="w-4 h-4" />
+                ) : (
+                  <FileSpreadsheet className="w-4 h-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground truncate" title={file.name}>
+                  {file.name}
+                </p>
+                <p className="text-xs text-muted-foreground font-mono-code">
+                  {(file.size / 1024).toFixed(1)} KB
+                </p>
+              </div>
             </div>
           </div>
-          
-          <Button variant="ghost" size="sm" onClick={onReset} disabled={isProcessing}>
-            Đổi file khác
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLocalError(null)
+              onReset()
+            }}
+            disabled={isProcessing}
+          >
+            {t.wizard.changeFile}
           </Button>
         </div>
 
-        <div className="mt-6 space-y-2">
-          <div className="flex justify-between text-sm">
-            <span>
-              {isError ? "Lỗi xử lý file" : isSuccess ? "Phân tích thành công" : "Đang phân tích dữ liệu..."}
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-xs">
+            <span className="text-muted-foreground">
+              {isError
+                ? t.wizard.parseFailed
+                : isSuccess
+                  ? t.wizard.parsedReady
+                  : t.wizard.parsingStatus}
             </span>
-            <span className={isError ? "text-destructive" : isSuccess ? "text-primary" : "text-muted-foreground"}>
+            <span
+              className={cn(
+                "font-mono-code font-medium",
+                isError ? "text-destructive" : isSuccess ? "text-success" : "text-muted-foreground"
+              )}
+            >
               {progress}%
             </span>
           </div>
-          <Progress value={progress} className={isError ? "bg-destructive/20" : ""} />
+          <Progress value={progress} />
         </div>
 
         {isError && (
-          <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-md text-sm flex items-center">
-            <AlertCircle className="w-4 h-4 mr-2" />
-            {error}
+          <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{activeError}</span>
           </div>
         )}
-        
+
         {isSuccess && (
-          <div className="mt-4 p-3 bg-primary/10 text-primary rounded-md text-sm flex items-center">
-            <CheckCircle2 className="w-4 h-4 mr-2" />
-            Sẵn sàng để tiếp tục ghép nối cột
+          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{t.wizard.parsedReady}</span>
           </div>
         )}
       </div>
@@ -113,63 +173,63 @@ export function UploadZone({ file, isProcessing, progress, error, onFileSelect, 
   }
 
   return (
-    <div className="space-y-4">
-      <div 
-        className={cn(
-          "border-2 border-dashed rounded-lg p-10 text-center transition-colors cursor-pointer",
-          isDragging ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50"
-        )}
+    <div className="space-y-2">
+      <div className="space-y-0.5">
+        <label htmlFor={id} className="text-sm font-semibold text-foreground block">
+          {title}
+        </label>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+
+      <div
+        role="button"
+        tabIndex={0}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            inputRef.current?.click()
+          }
+        }}
+        className={cn(
+          "border-2 border-dashed rounded-xl p-6 text-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isDragging
+            ? "border-primary bg-primary/5"
+            : "border-border bg-muted/20 hover:border-primary/60 hover:bg-muted/40"
+        )}
       >
-        <input 
-          type="file" 
+        <input
+          id={id}
+          type="file"
           ref={inputRef}
-          className="hidden" 
-          accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+          className="hidden"
+          accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
           onChange={handleFileChange}
         />
-        
-        <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-          <UploadCloud className="w-6 h-6 text-primary" />
+
+        <div className="mx-auto w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3">
+          <UploadCloud className="w-5 h-5" />
         </div>
-        
-        <h3 className="text-lg font-semibold mb-1">Kéo thả file vào đây</h3>
-        <p className="text-sm text-muted-foreground mb-6">
-          hoặc click để chọn file từ máy tính
-        </p>
-        
-        <div className="flex flex-wrap justify-center gap-2 text-xs text-muted-foreground">
-          <span className="px-2 py-1 bg-muted rounded">.XLSX</span>
-          <span className="px-2 py-1 bg-muted rounded">.CSV</span>
-          <span className="px-2 py-1 bg-muted rounded">Tối đa 10MB</span>
+
+        <div className="text-sm font-medium text-foreground">{t.wizard.dropzoneTitle}</div>
+        <p className="text-xs text-muted-foreground mt-1">{t.wizard.dropzoneSubtitle}</p>
+
+        <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-mono-code text-muted-foreground">
+          <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">.XLSX</span>
+          <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">.XLS</span>
+          <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">.CSV</span>
         </div>
       </div>
 
-      <div className="text-center text-sm text-muted-foreground p-4 bg-muted/30 rounded-lg flex flex-col items-center gap-2 mt-4">
-        <div>
-          Không có file thật? Thử ngay với dữ liệu mẫu
+      {activeError && (
+        <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{activeError}</span>
         </div>
-        <div className="flex flex-wrap gap-2 justify-center">
-          <Button variant="link" className="h-auto p-0" asChild>
-            <a href="/samples/internal_data_sample.xlsx" download>Mẫu Nội Bộ (Excel)</a>
-          </Button>
-          <span>|</span>
-          <Button variant="link" className="h-auto p-0" asChild>
-            <a href="/samples/ghn_statement.csv" download>Bảng Kê GHN (CSV)</a>
-          </Button>
-          <span>|</span>
-          <Button variant="link" className="h-auto p-0" asChild>
-            <a href="/samples/ghtk_statement.csv" download>Bảng Kê GHTK (CSV)</a>
-          </Button>
-          <span>|</span>
-          <Button variant="link" className="h-auto p-0" asChild>
-            <a href="/samples/viettelpost_statement.xlsx" download>Bảng Kê ViettelPost (Excel)</a>
-          </Button>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

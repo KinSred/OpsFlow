@@ -1,37 +1,56 @@
 import type { ImportEngine, ParseResult } from "./ImportEngine"
 import type { SourceType } from "./columnInference"
+import type { ColumnMappingInput } from "./normalization"
+import type { ReconRecord, RuleConfig } from "../reconciliation/engine"
 
 export class ClientImportAdapter implements ImportEngine {
   private worker: Worker | null = null
+  private progressTimer: ReturnType<typeof setInterval> | null = null
 
-  async parsePreview(file: File, sourceType: SourceType, onProgress?: (progress: number) => void): Promise<ParseResult> {
+  async parsePreview(
+    file: File,
+    sourceType: SourceType,
+    onProgress?: (progress: number) => void
+  ): Promise<ParseResult> {
+    this.terminate()
+
     return new Promise((resolve, reject) => {
       this.worker = new Worker(new URL("../../workers/import.worker.ts", import.meta.url), {
         type: "module",
       })
 
-      this.worker.onmessage = (e) => {
+      let p = 10
+      onProgress?.(p)
+      this.progressTimer = setInterval(() => {
+        p = Math.min(90, p + 15)
+        onProgress?.(p)
+      }, 80)
+
+      const cleanup = () => {
+        if (this.progressTimer) {
+          clearInterval(this.progressTimer)
+          this.progressTimer = null
+        }
+        this.terminate()
+      }
+
+      this.worker.onmessage = (e: MessageEvent) => {
         if (e.data.type === "success" && e.data.action === "parse_preview") {
-          resolve(e.data.data)
-          this.terminate()
+          onProgress?.(100)
+          const data = e.data.data as ParseResult
+          cleanup()
+          resolve(data)
         } else if (e.data.type === "error" && e.data.action === "parse_preview") {
-          reject(new Error(e.data.error))
-          this.terminate()
+          const message = String(e.data.error || "Failed to parse file")
+          cleanup()
+          reject(new Error(message))
         }
       }
 
       this.worker.onerror = (err) => {
-        reject(new Error(err.message))
-        this.terminate()
+        cleanup()
+        reject(new Error(err.message || "Worker error"))
       }
-
-      // Mock progress since worker can't stream progress easily in this demo
-      let p = 0
-      const interval = setInterval(() => {
-        p += 10
-        if (p > 90) clearInterval(interval)
-        if (onProgress) onProgress(p)
-      }, 100)
 
       this.worker.postMessage({ type: "parse_preview", file, sourceType })
     })
@@ -40,27 +59,32 @@ export class ClientImportAdapter implements ImportEngine {
   async runReconciliation(
     internalFile: File,
     carrierFile: File,
-    internalMappings: any[],
-    carrierMappings: any[]
-  ): Promise<any[]> {
+    internalMappings: ColumnMappingInput[],
+    carrierMappings: ColumnMappingInput[],
+    ruleConfig?: RuleConfig
+  ): Promise<ReconRecord[]> {
+    this.terminate()
+
     return new Promise((resolve, reject) => {
       this.worker = new Worker(new URL("../../workers/import.worker.ts", import.meta.url), {
         type: "module",
       })
 
-      this.worker.onmessage = (e) => {
+      this.worker.onmessage = (e: MessageEvent) => {
         if (e.data.type === "success" && e.data.action === "run_reconciliation") {
-          resolve(e.data.data)
+          const data = e.data.data as ReconRecord[]
           this.terminate()
+          resolve(data)
         } else if (e.data.type === "error" && e.data.action === "run_reconciliation") {
-          reject(new Error(e.data.error))
+          const message = String(e.data.error || "Reconciliation failed")
           this.terminate()
+          reject(new Error(message))
         }
       }
 
       this.worker.onerror = (err) => {
-        reject(new Error(err.message))
         this.terminate()
+        reject(new Error(err.message || "Worker error"))
       }
 
       this.worker.postMessage({
@@ -68,12 +92,17 @@ export class ClientImportAdapter implements ImportEngine {
         internalFile,
         carrierFile,
         internalMappings,
-        carrierMappings
+        carrierMappings,
+        ruleConfig,
       })
     })
   }
 
   cancel(): void {
+    if (this.progressTimer) {
+      clearInterval(this.progressTimer)
+      this.progressTimer = null
+    }
     this.terminate()
   }
 

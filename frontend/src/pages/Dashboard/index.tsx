@@ -1,160 +1,488 @@
-import { BarChart, Clock, CheckCircle2, AlertCircle, FileSpreadsheet } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useMemo, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import {
+  ArrowRight,
+  Download,
+  FileSpreadsheet,
+  Search,
+  Sparkles,
+  Upload,
+} from "lucide-react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ReconciliationPulse } from "@/components/dashboard/ReconciliationPulse"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { CarrierBadge } from "@/components/ui/CarrierBadge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { ReconciliationBreakdown } from "@/components/dashboard/ReconciliationBreakdown"
 import { useImportStore } from "@/store/importStore"
-import { Link } from "react-router-dom"
-import type { ReconciliationIssue, ReconRecord } from "@/domain/reconciliation/engine"
+import {
+  summarizeReconciliation,
+  type IssueCategory,
+  type ReconRecordStatus,
+} from "@/domain/reconciliation/engine"
+import type { CarrierCode } from "@/domain/import/normalization"
+import type { DemoPresetId } from "@/domain/demo/demoDatasets"
+import { exportReconciliationXlsx } from "@/domain/export/reportExporter"
+import {
+  buildExportLocaleLabels,
+  formatDateTime,
+  formatTemplate,
+  formatVnd,
+  useI18n,
+} from "@/i18n/useI18n"
 
 export function Dashboard() {
-  const reconResults = useImportStore(state => state.reconResults) as ReconRecord[]
-  const resolutionMap = useImportStore(state => state.resolutionMap)
+  const { locale, t } = useI18n()
+  const navigate = useNavigate()
 
-  // Calculating stats based on real data if available
-  const hasData = reconResults && reconResults.length > 0
-  
-  const totalOrders = hasData ? reconResults.length : 12450
-  
-  const exceptions = hasData ? reconResults.filter(r => !r.isMatch).length : 342
-  
-  let totalDiff = 0
-  if (hasData) {
-    reconResults.forEach(r => {
-      if (!r.isMatch) {
-        r.issues.forEach((issue: ReconciliationIssue) => {
-          if (typeof issue.difference === "number") {
-            totalDiff += issue.difference
-          }
-        })
+  const runs = useImportStore((state) => state.runs)
+  const activeRunId = useImportStore((state) => state.activeRunId)
+  const reconResults = useImportStore((state) => state.reconResults)
+  const resolutions = useImportStore((state) => state.resolutions)
+  const loadDemoPreset = useImportStore((state) => state.loadDemoPreset)
+  const addToast = useImportStore((state) => state.addToast)
+
+  const [carrierFilter, setCarrierFilter] = useState<CarrierCode | "all">("all")
+  const [statusFilter, setStatusFilter] = useState<ReconRecordStatus | "all">("all")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [isExporting, setIsExporting] = useState(false)
+
+  const activeRun = runs.find((r) => r.id === activeRunId) ?? null
+  const hasData = reconResults.length > 0
+
+  const summary = useMemo(
+    () => summarizeReconciliation(reconResults, resolutions),
+    [reconResults, resolutions]
+  )
+
+  const availableCarriers = useMemo(() => {
+    const set = new Set<CarrierCode>()
+    for (const r of reconResults) set.add(r.carrier)
+    return Array.from(set)
+  }, [reconResults])
+
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return reconResults.filter((rec) => {
+      if (carrierFilter !== "all" && rec.carrier !== carrierFilter) return false
+      if (statusFilter !== "all" && rec.status !== statusFilter) return false
+      if (q) {
+        const hay = `${rec.trackingCode ?? ""} ${rec.orderCode ?? ""} ${rec.recipientName ?? ""} ${rec.carrier}`.toLowerCase()
+        if (!hay.includes(q)) return false
       }
+      return true
     })
-  }
-  
-  const formattedDiff = hasData 
-    ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(totalDiff)
-    : "12,500,000 ₫"
+  }, [reconResults, carrierFilter, statusFilter, searchQuery])
 
-  // Count resolved issues
-  let totalIssues = 0
-  let resolvedCount = 0
-  if (hasData) {
-    reconResults.forEach(r => {
-      r.issues.forEach(i => {
-        totalIssues++
-        const key = `${r.trackingCode || r.orderCode || 'unknown'}_${i.issueType}`
-        if (resolutionMap[key]) resolvedCount++
+  const handleLoadDemo = (preset: DemoPresetId) => {
+    const run = loadDemoPreset(preset)
+    setCarrierFilter("all")
+    setStatusFilter("all")
+    setSearchQuery("")
+    addToast(formatTemplate(t.toasts.demoLoaded, { name: run.name }), "success")
+  }
+
+  const handleExportXlsx = async () => {
+    if (!hasData || isExporting) return
+    setIsExporting(true)
+    try {
+      const issueItems = reconResults.flatMap((record) =>
+        record.issues.map((issue) => ({
+          record,
+          issue,
+          resolution: resolutions[issue.id] ?? { status: "open" as const, note: "", updatedAt: "" },
+        }))
+      )
+      await exportReconciliationXlsx({
+        runName: activeRun?.name ?? t.wizard.defaultRunName,
+        records: reconResults,
+        issueItems,
+        resolutions,
+        labels: buildExportLocaleLabels(t),
+        locale,
       })
-    })
+      addToast(t.toasts.exportXlsxDone, "success")
+    } finally {
+      setIsExporting(false)
+    }
   }
 
-  const resolutionRate = totalIssues > 0 ? Math.round((resolvedCount / totalIssues) * 100) : (hasData ? 100 : 45)
+  const handleSelectCategory = (category: IssueCategory) => {
+    navigate(`/exceptions?category=${encodeURIComponent(category)}`)
+  }
+
+  if (!hasData) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t.dashboard.title}</h1>
+          <p className="text-sm text-muted-foreground mt-1">{t.dashboard.subtitleEmpty}</p>
+        </div>
+
+        <Card className="border-border">
+          <CardContent className="p-6 sm:p-8 space-y-6">
+            <div className="max-w-2xl space-y-2.5">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                {t.dashboard.emptyTitle}
+              </h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {t.dashboard.emptyDescription}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                size="lg"
+                data-testid="load-demo-multi"
+                onClick={() => handleLoadDemo("multi")}
+              >
+                <Sparkles className="h-4 w-4" />
+                {t.dashboard.loadDemoPrimary}
+              </Button>
+              <Button size="lg" variant="outline" asChild>
+                <Link to="/wizard">
+                  <Upload className="h-4 w-4" />
+                  {t.dashboard.uploadOwnFiles}
+                </Link>
+              </Button>
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground mr-1">{t.dashboard.demoPresetsLabel}:</span>
+              <Button variant="secondary" size="sm" onClick={() => handleLoadDemo("ghn")}>
+                {t.dashboard.presetGhn}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => handleLoadDemo("ghtk")}>
+                {t.dashboard.presetGhtk}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => handleLoadDemo("viettelpost")}>
+                {t.dashboard.presetVtp}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6 border-t border-border">
+              <div className="rounded-lg border border-border/80 bg-muted/30 p-4 space-y-1.5">
+                <div className="text-sm font-semibold text-foreground">{t.dashboard.emptyStep1Title}</div>
+                <p className="text-xs text-muted-foreground leading-relaxed">{t.dashboard.emptyStep1Desc}</p>
+              </div>
+              <div className="rounded-lg border border-border/80 bg-muted/30 p-4 space-y-1.5">
+                <div className="text-sm font-semibold text-foreground">{t.dashboard.emptyStep2Title}</div>
+                <p className="text-xs text-muted-foreground leading-relaxed">{t.dashboard.emptyStep2Desc}</p>
+              </div>
+              <div className="rounded-lg border border-border/80 bg-muted/30 p-4 space-y-1.5">
+                <div className="text-sm font-semibold text-foreground">{t.dashboard.emptyStep3Title}</div>
+                <p className="text-xs text-muted-foreground leading-relaxed">{t.dashboard.emptyStep3Desc}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   return (
-    <div className="flex-1 p-6 space-y-6 overflow-auto">
-      
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Tổng quan Đối soát</h1>
-          <p className="text-muted-foreground mt-1">
-            {hasData ? "Kết quả từ lần đối soát gần nhất" : "Đây là dữ liệu mẫu. Hãy tạo phiên đối soát mới để thấy số liệu thực tế."}
+    <div className="space-y-6">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t.dashboard.title}</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {activeRun
+              ? `${activeRun.name} · ${formatDateTime(activeRun.createdAt, locale)}`
+              : t.dashboard.subtitleActive}
           </p>
         </div>
-        <div className="flex gap-2">
-          {!hasData && (
-            <Button variant="default" asChild>
-              <Link to="/wizard">
-                <FileSpreadsheet className="w-4 h-4 mr-2" />
-                Đối soát mới
-              </Link>
-            </Button>
-          )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportXlsx} disabled={isExporting}>
+            <Download className="h-4 w-4" />
+            {t.dashboard.exportXlsx}
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/wizard">
+              <FileSpreadsheet className="h-4 w-4" />
+              {t.dashboard.uploadOwnFiles}
+            </Link>
+          </Button>
+          <Button variant="default" size="sm" asChild>
+            <Link to="/exceptions">
+              {t.dashboard.viewExceptions}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Quick Demo Preset Bar */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs">
+        <span className="font-medium text-muted-foreground mr-1">{t.dashboard.demoPresetsLabel}:</span>
+        {(
+          [
+            { id: "multi", label: t.dashboard.presetMulti },
+            { id: "ghn", label: t.dashboard.presetGhn },
+            { id: "ghtk", label: t.dashboard.presetGhtk },
+            { id: "viettelpost", label: t.dashboard.presetVtp },
+          ] as { id: DemoPresetId; label: string }[]
+        ).map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => handleLoadDemo(preset.id)}
+            className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              activeRun?.presetId === preset.id
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border bg-background text-foreground hover:bg-accent"
+            }`}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng đơn hàng</CardTitle>
-            <BarChart className="w-4 h-4 text-muted-foreground" />
+          <CardHeader className="pb-2">
+            <CardDescription className="font-medium">{t.dashboard.kpiTotalOrders}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalOrders.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground mt-1">Trong kỳ đối soát hiện tại</p>
+            <div className="text-2xl font-semibold tabular-nums text-foreground">
+              {summary.totalOrders.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">{t.dashboard.kpiTotalOrdersHint}</p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Đơn có ngoại lệ</CardTitle>
-            <AlertCircle className="w-4 h-4 text-destructive" />
+          <CardHeader className="pb-2">
+            <CardDescription className="font-medium">{t.dashboard.kpiMatchRate}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive">{exceptions.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground mt-1">Lệch phí, COD, hoặc trạng thái</p>
+            <div className="text-2xl font-semibold tabular-nums text-primary">
+              {summary.matchRate}%
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {summary.matchedOrders + summary.matchedWithToleranceOrders} / {summary.totalOrders}{" "}
+              · {t.dashboard.kpiMatchRateHint}
+            </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng tiền chênh lệch</CardTitle>
-            <Clock className="w-4 h-4 text-warning" />
+          <CardHeader className="pb-2">
+            <CardDescription className="font-medium">{t.dashboard.kpiTotalVariance}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-warning">{formattedDiff}</div>
-            <p className="text-xs text-muted-foreground mt-1">Cần xác minh với đối tác</p>
+            <div className="text-2xl font-semibold tabular-nums text-destructive">
+              {formatVnd(summary.totalFinancialVariance, locale)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {summary.exceptionOrders} {t.dashboard.exceptionsLabel.toLowerCase()} ·{" "}
+              {t.dashboard.kpiTotalVarianceHint}
+            </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tỷ lệ xử lý lỗi</CardTitle>
-            <CheckCircle2 className="w-4 h-4 text-success" />
+          <CardHeader className="pb-2">
+            <CardDescription className="font-medium">{t.dashboard.kpiResolutionProgress}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-success">{resolutionRate}%</div>
-            <p className="text-xs text-muted-foreground mt-1">{resolvedCount}/{totalIssues} lỗi đã được xử lý</p>
+            <div className="text-2xl font-semibold tabular-nums text-success">
+              {summary.resolutionCounts.resolvedRate}%
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {summary.resolutionCounts.resolved}/{summary.resolutionCounts.total}{" "}
+              {t.dashboard.kpiResolutionProgressHint}
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <Card className="h-full">
-            <CardHeader>
-              <CardTitle>Luồng dữ liệu thời gian thực</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {/* Reuse our pulse component here */}
-              <div className="h-[300px] w-full border rounded-md overflow-hidden bg-muted/20">
-                <ReconciliationPulse state={hasData ? "completed" : "idle"} />
+      {/* Visual Breakdown & Carrier Comparison */}
+      <ReconciliationBreakdown
+        summary={summary}
+        selectedCarrier={carrierFilter}
+        onSelectCarrier={setCarrierFilter}
+        onSelectCategory={handleSelectCategory}
+      />
+
+      {/* Reconciled Orders Ledger */}
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <CardTitle>{t.dashboard.ordersTableTitle}</CardTitle>
+              <CardDescription>{t.dashboard.ordersTableSubtitle}</CardDescription>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 sm:flex-initial sm:w-64">
+                <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.dashboard.searchOrdersPlaceholder}
+                  className="pl-8 h-8 text-xs"
+                />
               </div>
-            </CardContent>
-          </Card>
-        </div>
-        
-        <div className="space-y-6">
-          <Card className="h-full">
-            <CardHeader>
-              <CardTitle>Ngoại lệ hàng đầu</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {[
-                  { title: "Lệch phí vận chuyển (Ghép nối sai tuyến)", value: "34%" },
-                  { title: "Không tìm thấy mã đơn hàng đối ứng", value: "28%" },
-                  { title: "Sai lệch tiền COD", value: "22%" },
-                  { title: "Cân nặng vượt mức", value: "16%" }
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center justify-between">
-                    <span className="text-sm">{item.title}</span>
-                    <span className="text-sm font-medium">{item.value}</span>
-                  </div>
+
+              <select
+                aria-label={t.dashboard.colCarrier}
+                value={carrierFilter}
+                onChange={(e) => setCarrierFilter(e.target.value as CarrierCode | "all")}
+                className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">{t.dashboard.filterAllCarriers}</option>
+                {availableCarriers.map((c) => (
+                  <option key={c} value={c}>
+                    {t.carriers[c]}
+                  </option>
                 ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+              </select>
+
+              <select
+                aria-label={t.dashboard.colStatus}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as ReconRecordStatus | "all")}
+                className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">{t.dashboard.filterAllStatuses}</option>
+                <option value="matched">{t.recordStatus.matched}</option>
+                <option value="matched_with_tolerance">{t.recordStatus.matched_with_tolerance}</option>
+                <option value="exception">{t.recordStatus.exception}</option>
+              </select>
+
+              {(carrierFilter !== "all" || statusFilter !== "all" || searchQuery) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setCarrierFilter("all")
+                    setStatusFilter("all")
+                    setSearchQuery("")
+                  }}
+                >
+                  {t.dashboard.clearFilters}
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          <div className="border-t border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t.dashboard.colOrderRef}</TableHead>
+                  <TableHead>{t.dashboard.colCarrier}</TableHead>
+                  <TableHead>{t.dashboard.colRecipient}</TableHead>
+                  <TableHead className="text-right">{t.dashboard.colCodCompare}</TableHead>
+                  <TableHead className="text-right">{t.dashboard.colFeeCompare}</TableHead>
+                  <TableHead>{t.dashboard.colStatus}</TableHead>
+                  <TableHead>{t.dashboard.colIssues}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredRecords.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">
+                      {t.dashboard.noMatchingOrders}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredRecords.map((rec) => {
+                    const intCod = Number(rec.internalRow?.cod_amount ?? 0)
+                    const carCod = Number(rec.carrierRow?.cod_amount ?? 0)
+                    const intFee = Number(rec.internalRow?.shipping_fee ?? 0)
+                    const carFee = Number(rec.carrierRow?.shipping_fee ?? 0)
+                    const codDiff = rec.internalRow && rec.carrierRow && intCod !== carCod
+                    const feeDiff = rec.internalRow && rec.carrierRow && intFee !== carFee
+
+                    return (
+                      <TableRow key={rec.id}>
+                        <TableCell>
+                          <div className="font-mono-code text-xs font-medium text-foreground">
+                            {rec.trackingCode || "—"}
+                          </div>
+                          <div className="font-mono-code text-[11px] text-muted-foreground">
+                            {rec.orderCode || "—"}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <CarrierBadge carrier={rec.carrier} />
+                        </TableCell>
+                        <TableCell className="text-xs text-foreground max-w-[180px] truncate">
+                          {rec.recipientName || "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono-code text-xs whitespace-nowrap">
+                          <div>{rec.internalRow ? formatVnd(intCod, locale) : "—"}</div>
+                          <div className={codDiff ? "text-destructive font-medium" : "text-muted-foreground"}>
+                            {rec.carrierRow ? formatVnd(carCod, locale) : "—"}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono-code text-xs whitespace-nowrap">
+                          <div>{rec.internalRow ? formatVnd(intFee, locale) : "—"}</div>
+                          <div className={feeDiff ? "text-warning font-medium" : "text-muted-foreground"}>
+                            {rec.carrierRow ? formatVnd(carFee, locale) : "—"}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              rec.status === "matched"
+                                ? "success"
+                                : rec.status === "matched_with_tolerance"
+                                  ? "warning"
+                                  : "destructive"
+                            }
+                          >
+                            {t.recordStatus[rec.status]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {rec.issues.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {rec.issues.map((iss) => (
+                                <button
+                                  key={iss.id}
+                                  type="button"
+                                  onClick={() =>
+                                    navigate(
+                                      `/exceptions?q=${encodeURIComponent(rec.trackingCode || rec.orderCode || "")}`
+                                    )
+                                  }
+                                  className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                                >
+                                  <Badge variant={iss.severity === "low" ? "warning" : "destructive"}>
+                                    {t.issueTypes[iss.issueType].label}
+                                  </Badge>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="px-4 py-2.5 border-t border-border bg-muted/30 text-xs text-muted-foreground flex items-center justify-between">
+            <span>
+              {formatTemplate(t.dashboard.showingOrdersCount, {
+                shown: filteredRecords.length,
+                total: reconResults.length,
+              })}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

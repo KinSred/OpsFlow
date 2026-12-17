@@ -1,6 +1,11 @@
-﻿Mã Vận Đơn GHN,Mã Đơn Hàng Khách Hàng,Tiền Thu Hộ (COD),Phí Giao Hàng,Trạng Thái Đơn Hàng,Cân Nặng (gram)
-GHN-0001,SO-001,150000,25000,Giao thành công,500
-GHN-0002,SO-002,0,50000,Đang giao,1000
-GHN-0003,SO-003,500000,20000,Đang luân chuyển,200
-GHN-0004,SO-004,270000,30000,Giao thành công,700
-GHN-9999,SO-999,500000,30000,Giao thành công,500
+﻿Mã Vận Đơn GHN,Mã Đơn Hàng Khách Hàng,Tiền Thu Hộ (COD),Phí Giao Hàng,Phụ Phí,Tiền Đối Soát,Trạng Thái Đơn Hàng,Cân Nặng (gram)
+GHN-240901,SO-2401,480000,28000,0,452000,Giao thành công,650
+GHN-240902,SO-2402,720000,53000,0,667000,Giao thành công,1200
+GHN-240903,SO-2403,0,24000,0,0,Đang luân chuyển,450
+GHN-240904,SO-2404,1165000,32000,0,1133000,Giao thành công,900
+GHN-240905,SO-2405,350000,25000,0,325000,Giao thành công,500
+GHN-240906,SO-2406,640000,29000,0,611000,Đang giao,800
+GHN-240907,SO-2407,890000,37000,0,853000,Giao thành công,1100
+GHN-240908,SO-2408,540000,36000,0,504000,Giao thành công,700
+GHN-240909,SO-2409,410000,32000,0,378000,Giao thành công,400
+GHN-249999,SO-2499,450000,31000,0,419000,Giao thành công,600

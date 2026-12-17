@@ -9,15 +9,18 @@ export type FileMetadata = {
 
 export type PreviewData = {
   columns: string[]
-  rows: Record<string, any>[]
+  rows: Record<string, unknown>[]
 }
+
+export type InferenceReasonCode = "exact_match" | "alias_match" | "no_match"
 
 export type InferenceResult = {
   sourceColumn: string
   inferredField: string | null
   confidence: "high" | "medium" | "low" | "none"
+  reasonCode: InferenceReasonCode
   reason: string
-  sampleValues: any[]
+  sampleValues: unknown[]
 }
 
 export type SchemaPreview = {
@@ -32,18 +35,11 @@ export type ParseResult = {
 }
 
 export interface ImportEngine {
-  /**
-   * Initializes the parsing process and returns a preview of the data
-   * and column inference.
-   */
   parsePreview(
-    file: File, 
+    file: File,
     sourceType: SourceType,
     onProgress?: (progress: number) => void
   ): Promise<ParseResult>
 
-  /**
-   * Cancels any ongoing operation if supported.
-   */
   cancel?(): void
 }

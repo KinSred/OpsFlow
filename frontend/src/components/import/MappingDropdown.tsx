@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Search, ChevronDown, Check } from "lucide-react"
-import { getStandardFields } from "../../domain/import/columnInference"
-import type { SourceType } from "../../domain/import/columnInference"
+import { getStandardFields, type SourceType } from "../../domain/import/columnInference"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/i18n/useI18n"
 
 interface MappingDropdownProps {
   value: string | null
@@ -12,120 +12,211 @@ interface MappingDropdownProps {
   sourceType: SourceType
 }
 
-export function MappingDropdown({ value, onChange, suggestedField, usedFields, sourceType }: MappingDropdownProps) {
+interface MenuPosition {
+  top: number
+  left: number
+  width: number
+}
+
+export function MappingDropdown({
+  value,
+  onChange,
+  suggestedField,
+  usedFields,
+  sourceType,
+}: MappingDropdownProps) {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState("")
-  const dropdownRef = useRef<HTMLDivElement>(null)
+  const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   const fields = getStandardFields(sourceType)
-  
+
+  const computePosition = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const estimatedHeight = 290
+    const spaceBelow = window.innerHeight - rect.bottom
+    const openAbove = spaceBelow < estimatedHeight && rect.top > estimatedHeight
+    const width = Math.max(rect.width, 240)
+    const left = Math.min(rect.left, window.innerWidth - width - 12)
+    setMenuPos({
+      top: openAbove ? Math.max(12, rect.top - estimatedHeight - 4) : rect.bottom + 4,
+      left: Math.max(12, left),
+      width,
+    })
+  }, [])
+
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+    if (!isOpen) return
+    computePosition()
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (
+        triggerRef.current &&
+        !triggerRef.current.contains(target) &&
+        menuRef.current &&
+        !menuRef.current.contains(target)
+      ) {
         setIsOpen(false)
       }
     }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false)
+    }
+    const handleScrollOrResize = () => computePosition()
+
     document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [])
+    window.addEventListener("keydown", handleKeyDown)
+    window.addEventListener("resize", handleScrollOrResize)
+    window.addEventListener("scroll", handleScrollOrResize, true)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("resize", handleScrollOrResize)
+      window.removeEventListener("scroll", handleScrollOrResize, true)
+    }
+  }, [isOpen, computePosition])
 
-  const filteredFields = fields.filter(f => 
-    f.label.toLowerCase().includes(search.toLowerCase()) || 
-    f.aliases.some(a => a.toLowerCase().includes(search.toLowerCase()))
-  )
+  const getFieldLabel = (fieldId: string, fallback: string) => t.fieldLabels[fieldId] ?? fallback
 
-  const suggested = fields.find(f => f.id === suggestedField)
-  const selected = fields.find(f => f.id === value)
+  const query = search.trim().toLowerCase()
+  const filteredFields = fields.filter((f) => {
+    if (!query) return true
+    const localized = getFieldLabel(f.id, f.labelEn).toLowerCase()
+    return (
+      localized.includes(query) ||
+      f.label.toLowerCase().includes(query) ||
+      f.labelEn.toLowerCase().includes(query) ||
+      f.id.toLowerCase().includes(query) ||
+      f.aliases.some((a) => a.toLowerCase().includes(query))
+    )
+  })
+
+  const suggested = fields.find((f) => f.id === suggestedField)
+  const selected = fields.find((f) => f.id === value)
 
   return (
-    <div className="relative w-full min-w-[250px]" ref={dropdownRef}>
-      <div 
+    <div className="relative w-full min-w-[220px]">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setIsOpen((prev) => !prev)
+          setSearch("")
+        }}
         className={cn(
-          "flex items-center justify-between p-2 border rounded-md cursor-pointer bg-background hover:bg-muted/50 transition-colors",
-          !value && "text-muted-foreground border-dashed border-2"
+          "w-full flex items-center justify-between gap-2 h-9 px-3 rounded-lg border text-sm text-left bg-card hover:bg-muted/50 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          !value ? "text-muted-foreground border-dashed border-input" : "border-input text-foreground"
         )}
-        onClick={() => setIsOpen(!isOpen)}
       >
-        <span className="truncate pr-4">
-          {selected ? selected.label : "Bỏ qua cột này"}
+        <span className="truncate">
+          {selected ? getFieldLabel(selected.id, selected.labelEn) : t.wizard.ignoreColumn}
         </span>
         <ChevronDown className="w-4 h-4 shrink-0 text-muted-foreground" />
-      </div>
+      </button>
 
-      {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-lg overflow-hidden flex flex-col">
-          <div className="p-2 border-b flex items-center bg-muted/20">
-            <Search className="w-4 h-4 text-muted-foreground mr-2 shrink-0" />
-            <input 
-              type="text" 
-              className="flex-1 bg-transparent border-none outline-none text-sm placeholder:text-muted-foreground min-w-0"
-              placeholder="Tìm kiếm trường..." 
+      {isOpen && menuPos && (
+        <div
+          ref={menuRef}
+          style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
+          className="fixed z-50 bg-popover border border-border rounded-lg shadow-xl overflow-hidden flex flex-col"
+        >
+          <div className="p-2 border-b border-border flex items-center gap-2 bg-muted/30">
+            <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <input
+              type="text"
+              className="flex-1 bg-transparent border-none outline-none text-xs placeholder:text-muted-foreground min-w-0"
+              placeholder={t.wizard.searchFieldPlaceholder}
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               autoFocus
             />
           </div>
-          
-          <div className="max-h-60 overflow-y-auto p-1">
-            <div 
-              className="p-2 text-sm hover:bg-accent hover:text-accent-foreground cursor-pointer rounded-sm"
-              onClick={() => { onChange(null); setIsOpen(false); }}
+
+          <div className="max-h-60 overflow-y-auto p-1 space-y-0.5">
+            <button
+              type="button"
+              className="w-full text-left px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded-md"
+              onClick={() => {
+                onChange(null)
+                setIsOpen(false)
+              }}
             >
-              Bỏ qua cột này (Không map)
-            </div>
+              {t.wizard.ignoreColumnOption}
+            </button>
 
             {search === "" && suggested && (
               <>
-                <div className="px-2 py-1 mt-2 text-xs font-semibold text-primary uppercase tracking-wider">
-                  Gợi ý
+                <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-primary">
+                  {t.wizard.suggestedGroup}
                 </div>
-                <div 
+                <button
+                  type="button"
                   className={cn(
-                    "p-2 text-sm flex items-center justify-between hover:bg-accent hover:text-accent-foreground cursor-pointer rounded-sm",
-                    value === suggested.id && "bg-accent text-accent-foreground"
+                    "w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between hover:bg-accent rounded-md",
+                    value === suggested.id && "bg-primary/10 text-primary"
                   )}
-                  onClick={() => { onChange(suggested.id); setIsOpen(false); }}
+                  onClick={() => {
+                    onChange(suggested.id)
+                    setIsOpen(false)
+                  }}
                 >
-                  <div>
-                    <div className="font-medium">{suggested.label}</div>
-                    <div className="text-xs text-muted-foreground truncate max-w-[200px]">Alias: {suggested.aliases.join(", ")}</div>
-                  </div>
-                  {value === suggested.id && <Check className="w-4 h-4 text-primary" />}
-                </div>
-                <div className="border-t my-1"></div>
+                  <span className="font-medium truncate">
+                    {getFieldLabel(suggested.id, suggested.labelEn)}
+                  </span>
+                  {value === suggested.id && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                </button>
+                <div className="border-t border-border my-1" />
               </>
             )}
 
-            <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Tất cả trường
+            <div className="px-2.5 pt-1 pb-1 text-[11px] font-medium text-muted-foreground">
+              {t.wizard.allFieldsGroup}
             </div>
-            {filteredFields.map(field => {
+
+            {filteredFields.map((field) => {
               const isUsed = usedFields.includes(field.id) && value !== field.id
               return (
-                <div 
+                <button
+                  type="button"
                   key={field.id}
                   className={cn(
-                    "p-2 text-sm flex items-center justify-between hover:bg-accent hover:text-accent-foreground cursor-pointer rounded-sm",
-                    value === field.id && "bg-accent text-accent-foreground",
-                    isUsed && "opacity-50"
+                    "w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between hover:bg-accent rounded-md",
+                    value === field.id && "bg-primary/10 text-primary",
+                    isUsed && "opacity-60"
                   )}
-                  onClick={() => { onChange(field.id); setIsOpen(false); }}
+                  onClick={() => {
+                    onChange(field.id)
+                    setIsOpen(false)
+                  }}
                 >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium flex items-center gap-2">
-                      {field.label}
-                      {field.required && <span className="text-[10px] bg-destructive/10 text-destructive px-1.5 py-0.5 rounded uppercase">Bắt buộc</span>}
+                  <div className="min-w-0 pr-2">
+                    <div className="font-medium flex items-center gap-1.5">
+                      <span className="truncate">{getFieldLabel(field.id, field.labelEn)}</span>
+                      {field.required && (
+                        <span className="text-[10px] bg-red-50 text-red-700 border border-red-200 px-1.5 py-0.5 rounded">
+                          {t.wizard.requiredTag}
+                        </span>
+                      )}
                     </div>
-                    {isUsed && <div className="text-xs text-warning">Đã được map ở cột khác</div>}
+                    {isUsed && (
+                      <div className="text-[11px] text-warning">{t.wizard.alreadyMappedHint}</div>
+                    )}
                   </div>
-                  {value === field.id && <Check className="w-4 h-4 text-primary shrink-0" />}
-                </div>
+                  {value === field.id && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                </button>
               )
             })}
-            
+
             {filteredFields.length === 0 && (
-              <div className="p-4 text-center text-sm text-muted-foreground">
-                Không tìm thấy trường nào.
+              <div className="p-3 text-center text-xs text-muted-foreground">
+                {t.wizard.noFieldFound}
               </div>
             )}
           </div>

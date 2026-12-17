@@ -1,0 +1,17 @@
+{
+  "name": "opsflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Open-source logistics and COD reconciliation workbench",
+  "license": "MIT",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "test": "npm --prefix frontend run test",
+    "samples": "npm --prefix frontend run samples",
+    "check": "npm --prefix frontend run check"
+  }
+}
