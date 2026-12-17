@@ -2,7 +2,7 @@ import type { Translations } from "./types"
 
 export const en: Translations = {
   meta: {
-    documentTitle: "OpsFlow — Logistics & COD Reconciliation Workbench",
+    documentTitle: "EzRecon — Logistics & COD Reconciliation Workbench",
     tagline: "Browser-local carrier statement auditing",
   },
   nav: {
@@ -309,7 +309,7 @@ export const en: Translations = {
     colSourceColumn: "Source column",
     colSampleValues: "Sample values",
     colConfidence: "Confidence",
-    colTargetField: "OpsFlow field",
+    colTargetField: "EzRecon field",
     confidenceHigh: "High",
     confidenceMedium: "Medium",
     confidenceLow: "Low",

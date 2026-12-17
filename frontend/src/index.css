@@ -32,7 +32,7 @@
 
 @layer base {
   :root {
-    /* Operational Ledger Palette — Quiet neutral paper, slate ink, maritime teal-blue accent */
+    /* Operational Ledger Palette — Quiet neutral paper, slate ink, EzRecon Deep Indigo accent */
     --background: 210 25% 97.5%;      /* #F7F9FB warm ledger paper */
     --foreground: 222 47% 11%;        /* #0F172A deep slate ink */
 
@@ -42,7 +42,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    --primary: 196 78% 27%;           /* #0F5E7A maritime teal-blue (7.1:1 on white) */
+    --primary: 245 58% 51%;           /* #4338CA EzRecon Deep Indigo (7.54:1 on white) */
     --primary-foreground: 0 0% 100%;
 
     --secondary: 210 22% 94%;         /* #ECF1F6 quiet neutral surface */
@@ -51,7 +51,7 @@
     --muted: 210 20% 95%;             /* #EFF3F7 */
     --muted-foreground: 215 19% 40%;  /* #52627A (6.0:1 on white) */
 
-    --accent: 204 33% 93%;            /* #E6EEF4 subtle hover tint */
+    --accent: 239 45% 95%;            /* #ECEEFB subtle indigo hover tint */
     --accent-foreground: 222 47% 11%;
 
     --destructive: 0 72% 42%;         /* #B91C1C crimson ledger (6.4:1 on white) */
@@ -65,7 +65,7 @@
 
     --border: 214 23% 88%;            /* #DAE2EC hairline */
     --input: 214 23% 85%;
-    --ring: 196 78% 27%;
+    --ring: 245 58% 51%;
 
     --radius: 0.5rem;
   }

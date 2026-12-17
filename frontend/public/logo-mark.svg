@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none" role="img" aria-label="EzRecon">
+  <defs>
+    <linearGradient id="ezrecon-logo-g" x1="14" y1="114" x2="114" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#312E81" />
+      <stop offset="50%" stop-color="#4338CA" />
+      <stop offset="100%" stop-color="#818CF8" />
+    </linearGradient>
+  </defs>
+  <g stroke="url(#ezrecon-logo-g)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 23 26 L 83 26 A 15 15 0 0 1 83 56 L 34 56" />
+    <path d="M 105 102 L 45 102 A 15 15 0 0 1 45 72 L 94 72" opacity="0.94" />
+  </g>
+  <circle cx="23" cy="26" r="7.5" fill="url(#ezrecon-logo-g)" />
+  <circle cx="105" cy="102" r="7.5" fill="url(#ezrecon-logo-g)" opacity="0.94" />
+</svg>

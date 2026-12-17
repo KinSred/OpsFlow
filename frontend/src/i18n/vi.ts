@@ -2,7 +2,7 @@ import type { Translations } from "./types"
 
 export const vi: Translations = {
   meta: {
-    documentTitle: "OpsFlow — Bàn làm việc Đối soát Vận đơn & COD",
+    documentTitle: "EzRecon — Đối soát Vận đơn & Tiền thu hộ COD",
     tagline: "Đối soát bảng kê vận chuyển trực tiếp trên trình duyệt",
   },
   nav: {
@@ -309,7 +309,7 @@ export const vi: Translations = {
     colSourceColumn: "Cột nguồn trong tệp",
     colSampleValues: "Dữ liệu mẫu",
     colConfidence: "Độ tin cậy",
-    colTargetField: "Trường chuẩn OpsFlow",
+    colTargetField: "Trường chuẩn EzRecon",
     confidenceHigh: "Cao",
     confidenceMedium: "Trung bình",
     confidenceLow: "Thấp",

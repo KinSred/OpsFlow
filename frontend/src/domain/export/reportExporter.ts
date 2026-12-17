@@ -230,7 +230,7 @@ export function exportExceptionsCsv(
   items: ExportIssueRow[],
   labels: ExportLocaleLabels,
   locale: Locale,
-  filenamePrefix = "OpsFlow_Exceptions"
+  filenamePrefix = "EzRecon_Exceptions"
 ): void {
   const { headers, rows } = buildExceptionReportRows(items, labels)
   const csv = serializeRowsToCsv(headers, rows)
@@ -255,11 +255,11 @@ function styleExcelWorksheet(
     cell.fill = {
       type: "pattern",
       pattern: "solid",
-      fgColor: { argb: "FF0F5E7A" },
+      fgColor: { argb: "FF4338CA" },
     }
     cell.alignment = { vertical: "middle", horizontal: "left" }
     cell.border = {
-      bottom: { style: "thin", color: { argb: "FF0B465C" } },
+      bottom: { style: "thin", color: { argb: "FF312E81" } },
     }
   })
 
@@ -337,7 +337,7 @@ export async function buildReconciliationWorkbook(params: {
   const ordersPayload = buildAllOrdersReportRows(params.records, params.labels)
 
   const wb = new ExcelJS.Workbook()
-  wb.creator = "OpsFlow"
+  wb.creator = "EzRecon"
   wb.created = new Date(nowIso)
 
   // Sheet 1: Summary
@@ -394,7 +394,7 @@ export async function exportReconciliationXlsx(params: {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   })
   const stamp = nowIso.slice(0, 10)
-  const prefix = params.filenamePrefix ?? "OpsFlow_Reconciliation_Report"
+  const prefix = params.filenamePrefix ?? "EzRecon_Reconciliation_Report"
   triggerBrowserDownload(blob, `${prefix}_${params.locale.toUpperCase()}_${stamp}.xlsx`)
 }
 

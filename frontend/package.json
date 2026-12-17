@@ -2,7 +2,7 @@
   "name": "opsflow-web",
   "private": true,
   "version": "1.1.0",
-  "description": "OpsFlow — Open-source logistics and COD reconciliation workbench",
+  "description": "EzRecon (formerly OpsFlow) — Open-source logistics and COD reconciliation workbench (EzManager Ecosystem)",
   "license": "MIT",
   "type": "module",
   "scripts": {

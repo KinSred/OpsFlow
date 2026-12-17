@@ -2,20 +2,84 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="OpsFlow — Open-source logistics & COD reconciliation workbench for e-commerce operations. Reconcile GHN, GHTK, ViettelPost, J&T Express, and SPX Express statements locally in your browser."
+      content="EzRecon (EzManager) — Open-source logistics &amp; COD reconciliation workbench for e-commerce operations. Reconcile GHN, GHTK, ViettelPost, J&amp;T Express, and SPX Express statements 100% locally in your browser."
     />
-    <meta name="theme-color" content="#0F5E7A" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#4338CA" />
+    <link rel="canonical" href="__SITE_URL__/" />
+    <link rel="alternate" hreflang="vi" href="__SITE_URL__/" />
+    <link rel="alternate" hreflang="en" href="__SITE_URL__/" />
+    <link rel="alternate" hreflang="x-default" href="__SITE_URL__/" />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%favicon-48x48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon-180.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="EzRecon — EzManager Việt Nam" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:title" content="EzRecon — Đối soát vận đơn &amp; tiền thu hộ COD cục bộ" />
+    <meta
+      property="og:description"
+      content="Đối soát bảng kê GHN, GHTK, ViettelPost, J&amp;T Express và SPX Express chạy 100% cục bộ trên trình duyệt — phát hiện lệch COD, cước, phụ phí và xuất XLSX/CSV sạch."
+    />
+    <meta property="og:image" content="__SITE_URL__/og-card-1200x630.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="EzRecon — Công cụ đối soát vận đơn và tiền COD của EzManager" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="EzRecon — Đối soát vận đơn &amp; tiền thu hộ COD cục bộ" />
+    <meta
+      name="twitter:description"
+      content="Đối soát bảng kê vận chuyển 100% cục bộ bằng Web Worker, xử lý ngoại lệ và xuất báo cáo XLSX/CSV song ngữ VI/EN."
+    />
+    <meta name="twitter:image" content="__SITE_URL__/og-card-1200x630.png" />
+    <meta name="twitter:image:alt" content="EzRecon — Công cụ đối soát vận đơn và COD" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "EzRecon",
+        "alternateName": "OpsFlow",
+        "url": "__SITE_URL__/",
+        "image": "__SITE_URL__/og-card-1200x630.png",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": ["vi", "en"],
+        "isAccessibleForFree": true,
+        "description": "Browser-local logistics and COD reconciliation workbench for GHN, GHTK, ViettelPost, J&T Express, and SPX Express.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "VND"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "EzManager Việt Nam",
+          "legalName": "HỘ KINH DOANH CÔNG NGHỆ EZ MANAGER",
+          "url": "https://ezmanager.info.vn/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://ezmanager.info.vn/assets/ezmanager-mark-512.png",
+            "width": 512,
+            "height": 512
+          }
+        }
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
-    <title>OpsFlow — Logistics & COD Reconciliation Workbench</title>
+    <title>EzRecon — Logistics &amp; COD Reconciliation Workbench</title>
     <script>
       // Restore deep route redirected from GitHub Pages 404.html
       (function (l) {

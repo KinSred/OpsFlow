@@ -6,12 +6,15 @@ import type { ExportLocaleLabels } from "../domain/export/reportExporter"
 import type { ReconciliationIssue } from "../domain/reconciliation/engine"
 import { normalizeNumber } from "../domain/import/normalization"
 
-const LOCALE_STORAGE_KEY = "opsflow:locale:v1"
+const LOCALE_STORAGE_KEY = "ezrecon:locale:v1"
+const LEGACY_LOCALE_STORAGE_KEY = "opsflow:locale:v1"
 
 function loadInitialLocale(): Locale {
   if (typeof window === "undefined") return "en"
   try {
-    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY)
+    const stored =
+      window.localStorage.getItem(LOCALE_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_LOCALE_STORAGE_KEY)
     if (stored === "vi" || stored === "en") return stored
   } catch {
     // Ignore storage errors in private browsing

@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useId } from "react"
 import { NavLink } from "react-router-dom"
 import {
   LayoutDashboard,
@@ -18,32 +18,33 @@ interface SidebarProps {
   onCloseMobile: () => void
 }
 
-function OpsFlowLogoMark() {
+function EzReconLogoMark() {
+  const uid = useId().replace(/:/g, "")
+  const gradId = `ezrecon-sidebar-bg-${uid}`
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 32 32"
+      viewBox="0 0 128 128"
       fill="none"
       className="h-7 w-7 shrink-0"
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="7" fill="#0F5E7A" />
-      <path
-        d="M8 10.5h9.5a2.5 2.5 0 0 1 0 5H11"
-        stroke="#FFFFFF"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M24 21.5h-9.5a2.5 2.5 0 0 1 0-5H21"
-        stroke="#A7F3D0"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="8" cy="10.5" r="1.75" fill="#FFFFFF" />
-      <circle cx="24" cy="21.5" r="1.75" fill="#A7F3D0" />
+      <defs>
+        <linearGradient id={gradId} x1="10" y1="118" x2="118" y2="10" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#312E81" />
+          <stop offset="52%" stopColor="#4338CA" />
+          <stop offset="100%" stopColor="#6366F1" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="4" width="120" height="120" rx="28" fill={`url(#${gradId})`} />
+      <g transform="translate(64 64) scale(0.74) translate(-64 -64)">
+        <g stroke="#FFFFFF" strokeWidth="9.5" strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <path d="M 23 26 L 83 26 A 15 15 0 0 1 83 56 L 34 56" />
+          <path d="M 105 102 L 45 102 A 15 15 0 0 1 45 72 L 94 72" opacity="0.88" />
+        </g>
+        <circle cx="23" cy="26" r="7.5" fill="#FFFFFF" />
+        <circle cx="105" cy="102" r="7.5" fill="#FFFFFF" opacity="0.88" />
+      </g>
     </svg>
   )
 }
@@ -95,9 +96,12 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     <div className="flex h-full flex-col bg-card">
       <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <OpsFlowLogoMark />
+          <EzReconLogoMark />
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-foreground tracking-tight leading-tight">OpsFlow</div>
+            <div className="text-sm font-bold tracking-tight leading-tight">
+              <span className="text-foreground">Ez</span>
+              <span className="text-primary">Recon</span>
+            </div>
             <div className="text-[11px] text-muted-foreground truncate leading-tight">{t.nav.workspaceLabel}</div>
           </div>
         </div>
@@ -158,7 +162,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
           <p className="text-xs text-muted-foreground leading-relaxed">{t.nav.localPrivacyNote}</p>
         </div>
         <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground font-mono-code">
-          <span>OpsFlow</span>
+          <span>EzRecon · EzManager</span>
           <span>{t.nav.versionLabel}</span>
         </div>
       </div>

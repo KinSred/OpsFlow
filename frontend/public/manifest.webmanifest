@@ -1,0 +1,29 @@
+{
+  "name": "EzRecon — Đối soát vận đơn & COD",
+  "short_name": "EzRecon",
+  "description": "Đối soát bảng kê vận chuyển & tiền thu hộ COD chạy 100% cục bộ trên trình duyệt.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F7F9FB",
+  "theme_color": "#4338CA",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

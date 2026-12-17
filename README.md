@@ -1,8 +1,9 @@
 [English](README.md) | [Tiếng Việt](README.vi.md)
 
-# OpsFlow
+# EzRecon (formerly OpsFlow)
 
-[![Version](https://img.shields.io/badge/version-v1.1.0-0f5e7a)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.1.0-4338ca)](CHANGELOG.md)
+[![Ecosystem](https://img.shields.io/badge/EzManager-Ecosystem-1d4ed8)](https://ezmanager.info.vn/)
 [![Live Demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-0284c7)](https://kinsred.github.io/OpsFlow/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-047857)](LICENSE)
 [![React 19 + TypeScript](https://img.shields.io/badge/React%2019-TypeScript%206-1d4ed8)](frontend/package.json)
@@ -13,7 +14,7 @@ Browser-local logistics and COD reconciliation workbench for e-commerce operatio
 
 **Try the live browser demo:** [https://kinsred.github.io/OpsFlow/](https://kinsred.github.io/OpsFlow/) (runs completely in your browser; files never leave your device).
 
-Upload internal order exports alongside one or more carrier statements from **GHN**, **GHTK**, **ViettelPost**, **J&T Express**, or **SPX Express** in `.csv` or `.xlsx` format. OpsFlow skips carrier banner rows automatically, infers Vietnamese and English columns, reconciles COD amounts, remittances, shipping fees, surcharges, billed weights, delivery dates, and statuses inside a Web Worker, persists sessions and mapping profiles in IndexedDB, drafts carrier dispute claims in one click, and exports formula-safe CSV and styled multi-sheet ExcelJS `.xlsx` reports in English or Vietnamese (`EN | VI`).
+Upload internal order exports alongside one or more carrier statements from **GHN**, **GHTK**, **ViettelPost**, **J&T Express**, or **SPX Express** in `.csv` or `.xlsx` format. **EzRecon** (part of the [EzManager](https://ezmanager.info.vn/) ecosystem) skips carrier banner rows automatically, infers Vietnamese and English columns, reconciles COD amounts, remittances, shipping fees, surcharges, billed weights, delivery dates, and statuses inside a Web Worker, persists sessions and mapping profiles in IndexedDB, drafts carrier dispute claims in one click, and exports formula-safe CSV and styled multi-sheet ExcelJS `.xlsx` reports in English or Vietnamese (`EN | VI`).
 
 ![OpsFlow reconciliation overview dashboard in English](docs/screenshots/dashboard-en.png)
 
@@ -22,10 +23,10 @@ Upload internal order exports alongside one or more carrier statements from **GH
 - **Zero-CVE ExcelJS & Web Worker pipeline**: Parses `.csv` and `.xlsx` files up to 15 MB off the main thread using PapaParse and `exceljs` (`0 High / 0 Critical` vulnerabilities under `npm audit --audit-level=high`). Legacy binary `.xls` (Excel 97-2003) files are blocked with a clear security prompt recommending `.xlsx` or `.csv`. Files never leave your browser.
 - **Auto header-row detection & multi-sheet support**: Scans up to the first 20 rows of `.xlsx` and `.csv` statements via `detectHeaderRow()` to skip Vietnamese carrier report banners automatically, and lets operators switch worksheets or override the header row in the Wizard.
 - **Multi-file carrier batch upload (5 Vietnamese carriers)**: Queue, map, and merge multiple carrier files from **GHN**, **GHTK**, **ViettelPost**, **J&T Express (`JT`)**, and **SPX Express (`SPX`)** in one reconciliation run, with expanded header aliases for Sapo, KiotViet, Haravan, and Shopee exports.
-- **Instant bilingual UI (`EN | VI`) & 5-carrier demo**: Switches every route, KPI card, chart, wizard step, mapping dropdown, exception explanation, claim draft, toast, and exported report header between English and Vietnamese (`opsflow:locale:v1`). Includes a one-click 5-carrier preset (`40` internal orders + `2` carrier-only rows = `42` reconciled records: `18` exact, `3` within tolerance isolated, `21` exception orders / `22` blocking exceptions) and 7 downloadable sample files in `frontend/public/samples/`.
+- **Instant bilingual UI (`EN | VI`) & 5-carrier demo**: Switches every route, KPI card, chart, wizard step, mapping dropdown, exception explanation, claim draft, toast, and exported report header between English and Vietnamese (`ezrecon:locale:v1`, with fallback read from legacy `opsflow:locale:v1`). Includes a one-click 5-carrier preset (`40` internal orders + `2` carrier-only rows = `42` reconciled records: `18` exact, `3` within tolerance isolated, `21` exception orders / `22` blocking exceptions) and 7 downloadable sample files in `frontend/public/samples/`.
 - **Accounting-accurate reconciliation engine**: Tracks signed variances (`carrier - internal`: negative = shortfall / carrier owes merchant, positive = excess / overbilled), isolates within-tolerance items (`isWithinTolerance: true`) from blocking exception counts and financial KPIs, separates `COD_REMITTANCE_MISMATCH` from `COD_MISMATCH` to avoid double-counting, compares internal surcharges, normalizes `kg`/`g` weights and multi-format dates (`DD/MM/YYYY`, `YYYY-MM-DD`, ISO, Excel serial) for active `DELIVERY_DATE_MISMATCH` detection, and flags missing or duplicate orders.
 - **IndexedDB persistence & Saved Mapping Profiles**: Stores up to 30 reconciliation runs, triage notes, custom tolerance rules, and reusable Saved Mapping Profiles (`save`, `apply`, `delete`) in IndexedDB (`opsflow-db`) with automatic migration from v1.0 `localStorage` sessions and explicit localized warnings if browser storage fails.
-- **Exceptions triage, pagination, 1-click Claim Draft & styled ExcelJS export**: Paginates Dashboard Orders Ledger and Exceptions tables (`25 / 50 / 100` rows/page), toggles optional within-tolerance notes without inflating blocking counts, copies carrier-grouped bilingual dispute claim text in one click, and exports UTF-8 BOM formula-safe CSV or lazy-loaded styled 3-sheet ExcelJS `.xlsx` reports (`Summary`, `Exceptions`, `All Orders` with `#0F5E7A` headers, frozen panes, auto-filters, and VND / signed `+/-` formatting).
+- **Exceptions triage, pagination, 1-click Claim Draft & styled ExcelJS export**: Paginates Dashboard Orders Ledger and Exceptions tables (`25 / 50 / 100` rows/page), toggles optional within-tolerance notes without inflating blocking counts, copies carrier-grouped bilingual dispute claim text in one click, and exports UTF-8 BOM formula-safe CSV or lazy-loaded styled 3-sheet ExcelJS `.xlsx` reports (`Summary`, `Exceptions`, `All Orders` with `#4338CA` headers, frozen panes, auto-filters, and VND / signed `+/-` formatting).
 
 ## Screenshots
 
