@@ -4,6 +4,28 @@ All notable changes to **OpsFlow** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-17
+
+### Security
+- **Zero-CVE Dependency Migration**: Removed unfixable `xlsx@0.18.5` (`GHSA-4r6h-8v6p-xvw6`, `GHSA-5pgg-2g8v-p4x9`), plus unused `postcss` and `autoprefixer`; migrated spreadsheet parsing and export to `exceljs` with safe `unzipper@^0.12.5` override, upgraded `vite` (`^8.4.4`) and `react-router-dom` (`^7.18.8`), and added `npm audit --audit-level=high` to CI (**0 High / 0 Critical vulnerabilities**).
+- **Legacy `.xls` Guardrail**: Blocked legacy binary `.xls` (Excel 97–2003) uploads with a clear bilingual error directing users to `.xlsx` or `.csv`.
+
+### Added
+- **Auto Header-Row Detection & Multi-Sheet Selection**: Added `detectHeaderRow()` scanning up to the first 20 rows of `.xlsx` and `.csv` statements to skip Vietnamese carrier title/banner rows automatically, plus worksheet and header-row selectors in the Wizard. Updated `viettelpost_statement.xlsx` with realistic banner rows and 2 sheets.
+- **Multi-File Carrier Batch Upload**: Upgraded Wizard Step 1, Step 3, and the Web Worker to queue, map, and merge multiple carrier statements (`GHN`, `GHTK`, `ViettelPost`, `J&T Express`, `SPX Express`) in a single reconciliation run.
+- **J&T Express (`JT`) & SPX Express (`SPX`) Support**: Added carrier normalization, WCAG AA badges, column aliases (plus Sapo, KiotViet, Haravan, and Shopee headers), downloadable `.csv` samples, and expanded the built-in multi-carrier demo to 5 carriers (40 internal orders + 2 carrier-only rows = 42 records).
+- **IndexedDB Session Store & Saved Mapping Profiles**: Migrated persisted runs from 5 MB `localStorage` to high-capacity IndexedDB (`opsflow-db`) with automatic migration of legacy v1.0 sessions, explicit localized toast warnings on storage failures, and reusable Saved Mapping Profiles (`save`, `apply`, `delete`).
+- **Delivery Date Rule (`deliveryDateDays`)**: Added multi-format date normalization (`DD/MM/YYYY`, `YYYY-MM-DD`, ISO, Excel Date/serial), added `delivery_date` and `surcharge` fields to the internal shipment schema, and activated `DELIVERY_DATE_MISMATCH` detection with configurable tolerance in Wizard and History.
+- **1-Click Carrier Dispute Claim Generator**: Added a Claim Draft modal on the Exceptions page generating bilingual (EN/VI) carrier-grouped dispute summaries with total exposure and waybill details ready to copy into emails or carrier tickets.
+- **Styled ExcelJS Multi-Sheet Export**: Upgraded `.xlsx` exports to lazy-loaded `exceljs` with bold `#0F5E7A` headers, frozen header rows, auto-filters, auto-fitted columns, VND / signed `+/-` currency number formats, and formula-injection sanitization.
+- **Table Pagination**: Added `25 / 50 / 100` rows-per-page pagination on Dashboard Orders Ledger and Exceptions tables.
+- **GitHub Pages Live Demo & Repo Hygiene**: Configured dynamic `VITE_BASE_PATH` in Vite, `BrowserRouter basename`, `404.html` SPA deep-route redirect, `.github/workflows/pages.yml`, GitHub issue/PR templates, and `.github/dependabot.yml`; removed legacy portfolio milestone reports.
+
+### Fixed
+- **Within-Tolerance Isolation**: Isolated non-blocking within-tolerance notes (`isWithinTolerance: true`, `severity: "low"`) from `totalIssues`, `resolutionCounts`, Sidebar badges, and `totalFinancialVariance`, tracking `toleranceIssueCount` and `toleranceVariance` separately with an optional Exceptions toggle.
+- **Signed Financial Variance & Remittance Separation**: Added `signedDifference` (`carrier - internal`: negative = shortfall / carrier owes merchant, positive = excess / overbilled) across engine, UI, and exports, and separated `COD_REMITTANCE_MISMATCH` into `totalRemittanceVariance` so `totalCodVariance` never double-counts COD mismatches on the same order.
+- **Internal Surcharge Support**: Updated `SURCHARGE_MISMATCH` to compare against `internalRow.surcharge` instead of hardcoding `0`.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
@@ -25,4 +47,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Fixed localization of canonical status diffs, tolerance labels, severity/field labels, and missing values (`—`) in both the Exceptions UI and CSV/XLSX exports.
 - Allowed any non-negative integer tolerance value (`step={1}`) in Wizard and History rule forms.
 
+[1.1.0]: https://github.com/KinSred/OpsFlow/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/KinSred/OpsFlow/releases/tag/v1.0.0

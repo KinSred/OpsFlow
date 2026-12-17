@@ -20,6 +20,14 @@ const CARRIER_STYLES: Record<CarrierCode, { bg: string; dot: string }> = {
     bg: "border-rose-200 bg-rose-50 text-rose-900",
     dot: "bg-rose-600",
   },
+  JT: {
+    bg: "border-red-200 bg-red-50 text-red-900",
+    dot: "bg-red-700",
+  },
+  SPX: {
+    bg: "border-amber-200 bg-amber-50 text-amber-900",
+    dot: "bg-amber-600",
+  },
   Other: {
     bg: "border-slate-200 bg-slate-100 text-slate-800",
     dot: "bg-slate-500",

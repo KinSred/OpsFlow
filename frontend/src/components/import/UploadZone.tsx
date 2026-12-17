@@ -3,7 +3,8 @@ import { UploadCloud, FileSpreadsheet, FileText, CheckCircle2, AlertCircle } fro
 import { Button } from "../ui/button"
 import { Progress } from "../ui/progress"
 import { cn } from "@/lib/utils"
-import { useI18n } from "@/i18n/useI18n"
+import { formatTemplate, useI18n } from "@/i18n/useI18n"
+import { LEGACY_XLS_ERROR_CODE } from "@/domain/import/spreadsheetParser"
 
 interface UploadZoneProps {
   id: string
@@ -13,6 +14,8 @@ interface UploadZoneProps {
   isProcessing: boolean
   progress: number
   error: string | null
+  detectedHeaderRowIndex?: number
+  totalRows?: number
   onFileSelect: (file: File) => void
   onReset: () => void
   onValidationError?: (message: string) => void
@@ -28,6 +31,8 @@ export function UploadZone({
   isProcessing,
   progress,
   error,
+  detectedHeaderRowIndex,
+  totalRows,
   onFileSelect,
   onReset,
   onValidationError,
@@ -37,7 +42,8 @@ export function UploadZone({
   const [localError, setLocalError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const activeError = error || localError
+  const resolvedError =
+    error === LEGACY_XLS_ERROR_CODE ? t.wizard.legacyXlsError : (error || localError)
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
@@ -56,7 +62,12 @@ export function UploadZone({
       return
     }
     const ext = selectedFile.name.split(".").pop()?.toLowerCase() ?? ""
-    if (!["csv", "xlsx", "xls"].includes(ext)) {
+    if (ext === "xls") {
+      setLocalError(t.wizard.legacyXlsError)
+      onValidationError?.(t.wizard.legacyXlsError)
+      return
+    }
+    if (!["csv", "xlsx"].includes(ext)) {
       setLocalError(t.wizard.unsupportedFormatError)
       onValidationError?.(t.wizard.unsupportedFormatError)
       return
@@ -80,7 +91,7 @@ export function UploadZone({
   }
 
   if (file) {
-    const isError = activeError !== null
+    const isError = resolvedError !== null
     const isSuccess = !isProcessing && !isError && progress === 100
 
     return (
@@ -116,6 +127,7 @@ export function UploadZone({
                 </p>
                 <p className="text-xs text-muted-foreground font-mono-code">
                   {(file.size / 1024).toFixed(1)} KB
+                  {typeof totalRows === "number" ? ` · ${totalRows.toLocaleString()} rows` : ""}
                 </p>
               </div>
             </div>
@@ -158,14 +170,24 @@ export function UploadZone({
         {isError && (
           <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{activeError}</span>
+            <span>{resolvedError}</span>
           </div>
         )}
 
         {isSuccess && (
-          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{t.wizard.parsedReady}</span>
+          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-1">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{t.wizard.parsedReady}</span>
+            </div>
+            {typeof detectedHeaderRowIndex === "number" && detectedHeaderRowIndex > 0 && (
+              <div className="text-[11px] text-emerald-900 pl-6">
+                {formatTemplate(t.wizard.headerAutoSkippedNotice, {
+                  row: detectedHeaderRowIndex + 1,
+                  skipped: detectedHeaderRowIndex,
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -206,7 +228,7 @@ export function UploadZone({
           type="file"
           ref={inputRef}
           className="hidden"
-          accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+          accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={handleFileChange}
         />
 
@@ -219,15 +241,17 @@ export function UploadZone({
 
         <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-mono-code text-muted-foreground">
           <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">.XLSX</span>
-          <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">.XLS</span>
           <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">.CSV</span>
         </div>
       </div>
 
-      {activeError && (
-        <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+      {resolvedError && (
+        <div
+          data-testid={`${id}-error`}
+          className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2"
+        >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{activeError}</span>
+          <span>{resolvedError}</span>
         </div>
       )}
     </div>

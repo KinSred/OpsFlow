@@ -12,7 +12,7 @@ export type CanonicalStatus =
   | "cancelled"
   | "unknown"
 
-export type CarrierCode = "GHN" | "GHTK" | "ViettelPost" | "Other"
+export type CarrierCode = "GHN" | "GHTK" | "ViettelPost" | "JT" | "SPX" | "Other"
 
 export interface ColumnMappingInput {
   sourceColumn: string
@@ -113,6 +113,112 @@ export function normalizeWeight(val: unknown, sourceColumn?: string): number {
   return Math.round(numeric)
 }
 
+function formatIsoDate(year: number, month: number, day: number): string | null {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null
+  if (year < 1970 || year > 2150 || month < 1 || month > 12 || day < 1 || day > 31) return null
+  const check = new Date(Date.UTC(year, month - 1, day))
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() + 1 !== month ||
+    check.getUTCDate() !== day
+  ) {
+    return null
+  }
+  const mm = String(month).padStart(2, "0")
+  const dd = String(day).padStart(2, "0")
+  return `${year}-${mm}-${dd}`
+}
+
+function excelSerialToIso(serial: number): string | null {
+  if (!Number.isFinite(serial) || serial < 20000 || serial > 100000) return null
+  // Excel 1900 date system epoch (1899-12-30 accounts for Excel's 1900 leap-year bug)
+  const utcMs = Date.UTC(1899, 11, 30) + Math.floor(serial) * 86_400_000
+  const date = new Date(utcMs)
+  return formatIsoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate())
+}
+
+/**
+ * Normalizes delivery/settlement dates into canonical ISO "YYYY-MM-DD".
+ * Supports Date instances (including ExcelJS UTC dates), Excel serial numbers,
+ * ISO timestamps ("2026-10-15", "2026-10-15T09:30:00Z"), and Vietnamese
+ * DD/MM/YYYY or DD-MM-YYYY formats (with optional time prefix or suffix).
+ */
+export function normalizeDate(val: unknown): string | null {
+  if (val === null || val === undefined || val === "") return null
+
+  if (val instanceof Date) {
+    if (Number.isNaN(val.getTime())) return null
+    // ExcelJS yields midnight UTC Date instances; prefer UTC when exact UTC midnight
+    if (
+      val.getUTCHours() === 0 &&
+      val.getUTCMinutes() === 0 &&
+      val.getUTCSeconds() === 0 &&
+      val.getUTCMilliseconds() === 0
+    ) {
+      return formatIsoDate(val.getUTCFullYear(), val.getUTCMonth() + 1, val.getUTCDate())
+    }
+    return formatIsoDate(val.getFullYear(), val.getMonth() + 1, val.getDate())
+  }
+
+  if (typeof val === "number") {
+    return excelSerialToIso(val)
+  }
+
+  const raw = normalizeString(val)
+  if (!raw) return null
+
+  // Pure Excel serial string (e.g. "46310" or "46310.5")
+  if (/^\d{5}(?:\.\d+)?$/.test(raw)) {
+    return excelSerialToIso(Number.parseFloat(raw))
+  }
+
+  // ISO / YYYY-MM-DD or YYYY/MM/DD (with optional time component)
+  const isoMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$/.exec(raw)
+  if (isoMatch) {
+    return formatIsoDate(
+      Number.parseInt(isoMatch[1], 10),
+      Number.parseInt(isoMatch[2], 10),
+      Number.parseInt(isoMatch[3], 10)
+    )
+  }
+
+  // Vietnamese / European DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY (optional time before or after)
+  const dmyMatch =
+    /^(?:\d{1,2}:\d{2}(?::\d{2})?\s+)?(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(
+      raw
+    )
+  if (dmyMatch) {
+    return formatIsoDate(
+      Number.parseInt(dmyMatch[3], 10),
+      Number.parseInt(dmyMatch[2], 10),
+      Number.parseInt(dmyMatch[1], 10)
+    )
+  }
+
+  // Fallback for textual dates containing a 4-digit year (e.g. "Oct 15, 2026")
+  if (/\b\d{4}\b/.test(raw)) {
+    const parsed = new Date(raw)
+    if (!Number.isNaN(parsed.getTime())) {
+      return formatIsoDate(parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, parsed.getUTCDate())
+    }
+  }
+
+  return null
+}
+
+/**
+ * Signed whole-day difference: laterIso - earlierIso (positive = later, negative = earlier).
+ */
+export function diffDaysIso(laterIso: string, earlierIso: string): number | null {
+  const m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(laterIso)
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(earlierIso)
+  if (!m1 || !m2) return null
+
+  const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]))
+  const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]))
+  return Math.round((t1 - t2) / 86_400_000)
+}
+
 export function normalizeStatus(rawStatus: unknown): CanonicalStatus {
   const str = stripDiacritics(normalizeString(rawStatus)).toLowerCase()
   if (!str) return "unknown"
@@ -137,8 +243,10 @@ export function normalizeStatus(rawStatus: unknown): CanonicalStatus {
     str.includes("da giao") ||
     str.includes("giao thanh cong") ||
     str.includes("phat thanh cong") ||
+    str.includes("ky nhan") ||
     str.includes("hoan thanh") ||
     str.includes("delivered") ||
+    str.includes("completed") ||
     str.includes("thanh cong")
   ) {
     return "delivered"
@@ -149,7 +257,8 @@ export function normalizeStatus(rawStatus: unknown): CanonicalStatus {
     str.includes("delivering") ||
     str.includes("in transit") ||
     str.includes("in_transit") ||
-    str.includes("luan chuyen")
+    str.includes("luan chuyen") ||
+    str.includes("van chuyen")
   ) {
     return "in_transit"
   }
@@ -165,26 +274,52 @@ export function normalizeStatus(rawStatus: unknown): CanonicalStatus {
   return "unknown"
 }
 
+function matchCarrierText(text: string): CarrierCode | null {
+  if (!text) return null
+  if (text.includes("ghtk") || text.includes("giao hang tiet kiem")) {
+    return "GHTK"
+  }
+  if (text.includes("ghn") || text.includes("giao hang nhanh")) {
+    return "GHN"
+  }
+  if (
+    text.includes("viettel") ||
+    text.includes("vtp") ||
+    /\bvt[-_\d]/.test(text)
+  ) {
+    return "ViettelPost"
+  }
+  if (
+    text.includes("spx") ||
+    text.includes("shopee express") ||
+    text.includes("shopee xpress") ||
+    text.includes("shopeexpress")
+  ) {
+    return "SPX"
+  }
+  if (
+    text.includes("j&t") ||
+    text.includes("jnt") ||
+    text.includes("j and t") ||
+    text.includes("jt express") ||
+    /\bjt[-_\d]/.test(text) ||
+    /\bjt\b/.test(text)
+  ) {
+    return "JT"
+  }
+  return null
+}
+
 export function normalizeCarrier(
   rawCarrier?: unknown,
   trackingCode?: string,
   fallback: CarrierCode = "Other"
 ): CarrierCode {
-  const combined = stripDiacritics(`${normalizeString(rawCarrier)} ${trackingCode ?? ""}`).toLowerCase()
+  const fromRaw = matchCarrierText(stripDiacritics(normalizeString(rawCarrier)).toLowerCase())
+  if (fromRaw) return fromRaw
 
-  if (combined.includes("ghtk") || combined.includes("giao hang tiet kiem")) {
-    return "GHTK"
-  }
-  if (combined.includes("ghn") || combined.includes("giao hang nhanh")) {
-    return "GHN"
-  }
-  if (
-    combined.includes("viettel") ||
-    combined.includes("vtp") ||
-    /\bvt[-_\d]/.test(combined)
-  ) {
-    return "ViettelPost"
-  }
+  const fromTracking = matchCarrierText(stripDiacritics(normalizeString(trackingCode)).toLowerCase())
+  if (fromTracking) return fromTracking
 
   return fallback
 }
@@ -217,6 +352,13 @@ export function normalizeRecord(
       case "weight":
         normalized[mapping.targetField] = normalizeWeight(rawValue, mapping.sourceColumn)
         break
+      case "delivery_date": {
+        const parsedDate = normalizeDate(rawValue)
+        if (parsedDate) {
+          normalized[mapping.targetField] = parsedDate
+        }
+        break
+      }
       case "status":
         normalized[mapping.targetField] = normalizeStatus(rawValue)
         normalized.raw_status = normalizeString(rawValue)

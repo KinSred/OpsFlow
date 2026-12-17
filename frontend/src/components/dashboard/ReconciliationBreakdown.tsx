@@ -2,7 +2,7 @@ import type { IssueCategory, ReconciliationSummary } from "@/domain/reconciliati
 import type { CarrierCode } from "@/domain/import/normalization"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { CarrierBadge } from "@/components/ui/CarrierBadge"
-import { useI18n, formatVnd } from "@/i18n/useI18n"
+import { useI18n, formatSignedVnd, formatVnd } from "@/i18n/useI18n"
 import { cn } from "@/lib/utils"
 
 interface ReconciliationBreakdownProps {
@@ -104,7 +104,7 @@ export function ReconciliationBreakdown({
                     {summary.matchedWithToleranceOrders}
                   </span>
                   <span className="font-mono-code text-[11px] text-muted-foreground">
-                    {Math.round(tolerancePct)}%
+                    {summary.toleranceVariance > 0 ? formatVnd(summary.toleranceVariance, locale) : `${Math.round(tolerancePct)}%`}
                   </span>
                 </div>
               </div>
@@ -139,9 +139,10 @@ export function ReconciliationBreakdown({
                   <tr className="border-b border-border text-muted-foreground">
                     <th className="py-2 pr-3 text-left font-medium">{t.dashboard.colCarrier}</th>
                     <th className="py-2 px-2 text-right font-medium">{t.dashboard.colOrders}</th>
-                    <th className="py-2 px-2 text-left font-medium min-w-[110px]">{t.dashboard.colMatchRate}</th>
+                    <th className="py-2 px-2 text-left font-medium min-w-[96px]">{t.dashboard.colMatchRate}</th>
                     <th className="py-2 px-2 text-right font-medium">{t.dashboard.colExceptions}</th>
                     <th className="py-2 pl-2 text-right font-medium">{t.dashboard.colCodVariance}</th>
+                    <th className="py-2 pl-2 text-right font-medium">{t.dashboard.colRemittanceVariance}</th>
                     <th className="py-2 pl-2 text-right font-medium">{t.dashboard.colFeeVariance}</th>
                   </tr>
                 </thead>
@@ -181,11 +182,43 @@ export function ReconciliationBreakdown({
                             {row.exceptions}
                           </span>
                         </td>
-                        <td className="py-2.5 pl-2 text-right font-mono-code text-foreground whitespace-nowrap">
-                          {formatVnd(row.codVariance, locale)}
+                        <td
+                          className={cn(
+                            "py-2.5 pl-2 text-right font-mono-code whitespace-nowrap",
+                            row.netCodVariance < 0
+                              ? "text-destructive font-medium"
+                              : row.netCodVariance > 0
+                                ? "text-warning font-medium"
+                                : "text-muted-foreground"
+                          )}
+                        >
+                          {row.netCodVariance !== 0 ? formatSignedVnd(row.netCodVariance, locale) : formatVnd(0, locale)}
                         </td>
-                        <td className="py-2.5 pl-2 text-right font-mono-code text-foreground whitespace-nowrap">
-                          {formatVnd(row.feeVariance, locale)}
+                        <td
+                          className={cn(
+                            "py-2.5 pl-2 text-right font-mono-code whitespace-nowrap",
+                            row.netRemittanceVariance < 0
+                              ? "text-destructive font-medium"
+                              : row.netRemittanceVariance > 0
+                                ? "text-warning font-medium"
+                                : "text-muted-foreground"
+                          )}
+                        >
+                          {row.netRemittanceVariance !== 0
+                            ? formatSignedVnd(row.netRemittanceVariance, locale)
+                            : formatVnd(0, locale)}
+                        </td>
+                        <td
+                          className={cn(
+                            "py-2.5 pl-2 text-right font-mono-code whitespace-nowrap",
+                            row.netFeeVariance > 0
+                              ? "text-destructive font-medium"
+                              : row.netFeeVariance < 0
+                                ? "text-success font-medium"
+                                : "text-muted-foreground"
+                          )}
+                        >
+                          {row.netFeeVariance !== 0 ? formatSignedVnd(row.netFeeVariance, locale) : formatVnd(0, locale)}
                         </td>
                       </tr>
                     )
@@ -193,6 +226,7 @@ export function ReconciliationBreakdown({
                 </tbody>
               </table>
             </div>
+            <p className="text-[11px] text-muted-foreground">{t.dashboard.signedShortfallHint}</p>
           </div>
         </CardContent>
       </Card>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>OpsFlow — Redirecting...</title>
+    <script>
+      // Single Page App redirect for GitHub Pages (preserves deep routes such as /OpsFlow/exceptions)
+      (function () {
+        var l = window.location;
+        var pathSegmentsToKeep = l.hostname.endsWith(".github.io") ? 1 : 0;
+        var segments = l.pathname.split("/");
+        var basePath = segments.slice(0, 1 + pathSegmentsToKeep).join("/");
+        var restPath = segments.slice(1 + pathSegmentsToKeep).join("/").replace(/&/g, "~and~");
+        var query = l.search ? "&" + l.search.slice(1).replace(/&/g, "~and~") : "";
+        l.replace(
+          l.protocol +
+            "//" +
+            l.hostname +
+            (l.port ? ":" + l.port : "") +
+            basePath +
+            "/?/" +
+            restPath +
+            query +
+            l.hash
+        );
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

@@ -39,6 +39,13 @@ export interface Translations {
     searchHint: string
     close: string
   }
+  pagination: {
+    showingRange: string
+    rowsPerPage: string
+    pageOf: string
+    previous: string
+    next: string
+  }
   carriers: Record<CarrierCode, string>
   canonicalStatus: Record<CanonicalStatus, string>
   recordStatus: Record<ReconRecordStatus, string>
@@ -66,6 +73,8 @@ export interface Translations {
     presetGhn: string
     presetGhtk: string
     presetVtp: string
+    presetJt: string
+    presetSpx: string
     emptyTitle: string
     emptyDescription: string
     emptyStep1Title: string
@@ -83,6 +92,8 @@ export interface Translations {
     kpiTotalVariance: string
     kpiTotalVarianceHint: string
     kpiVarianceExceptionsCount: string
+    kpiToleranceNotesHint: string
+    kpiRemittanceVarianceLabel: string
     kpiResolutionProgress: string
     kpiResolutionProgressHint: string
     breakdownTitle: string
@@ -99,7 +110,9 @@ export interface Translations {
     colMatchRate: string
     colExceptions: string
     colCodVariance: string
+    colRemittanceVariance: string
     colFeeVariance: string
+    signedShortfallHint: string
     ordersTableTitle: string
     ordersTableSubtitle: string
     filterAllCarriers: string
@@ -126,6 +139,7 @@ export interface Translations {
     step4: string
     quickDemoBannerTitle: string
     quickDemoBannerDesc: string
+    loadMultiSampleToMapper: string
     setupTitle: string
     setupDesc: string
     carrierPresetLabel: string
@@ -135,10 +149,14 @@ export interface Translations {
     feeToleranceLabel: string
     surchargeToleranceLabel: string
     weightToleranceLabel: string
+    deliveryDateToleranceLabel: string
     uploadInternalTitle: string
     uploadInternalDesc: string
     uploadCarrierTitle: string
     uploadCarrierDesc: string
+    addMoreCarrierFiles: string
+    carrierBatchCount: string
+    removeFile: string
     dropzoneTitle: string
     dropzoneSubtitle: string
     dropzoneMaxSize: string
@@ -147,6 +165,8 @@ export interface Translations {
     sampleGhn: string
     sampleGhtk: string
     sampleVtp: string
+    sampleJt: string
+    sampleSpx: string
     sampleCombined: string
     changeFile: string
     parsingStatus: string
@@ -154,6 +174,21 @@ export interface Translations {
     parseFailed: string
     fileTooLargeError: string
     unsupportedFormatError: string
+    legacyXlsError: string
+    sheetSelectLabel: string
+    headerRowSelectLabel: string
+    headerRowOption: string
+    headerAutoDetectedTag: string
+    headerAutoSkippedNotice: string
+    profilesTitle: string
+    profileSelectPlaceholder: string
+    profileNamePlaceholder: string
+    saveProfileBtn: string
+    applyProfileBtn: string
+    deleteProfileAria: string
+    noSavedProfiles: string
+    carrierFileTabReady: string
+    carrierFileTabMissing: string
     mappingTitleInternal: string
     mappingTitleCarrier: string
     mappingSubtitle: string
@@ -207,6 +242,9 @@ export interface Translations {
     loadDemoCta: string
     startWizardCta: string
     allTab: string
+    showToleranceToggle: string
+    toleranceBadge: string
+    signedVarianceLegend: string
     searchPlaceholder: string
     categoryFilterLabel: string
     allCategories: string
@@ -219,6 +257,15 @@ export interface Translations {
     clearSelection: string
     exportFilteredCsv: string
     exportFullXlsx: string
+    generateClaimBtn: string
+    claimModalTitle: string
+    claimModalSubtitle: string
+    claimCarrierLabel: string
+    claimOrdersCount: string
+    claimIssuesCount: string
+    claimTotalAmount: string
+    copyClaimBtn: string
+    copiedClaimBtn: string
     colSelect: string
     colReference: string
     colIssue: string
@@ -281,6 +328,14 @@ export interface Translations {
     weightGramsHelp: string
     weightPercentLabel: string
     weightPercentHelp: string
+    deliveryDateDaysLabel: string
+    deliveryDateDaysHelp: string
+    profilesSectionTitle: string
+    profilesSectionSubtitle: string
+    noProfilesDesc: string
+    profileTypeInternal: string
+    profileTypeCarrier: string
+    profileFieldsMapped: string
   }
   toasts: {
     demoLoaded: string
@@ -295,6 +350,14 @@ export interface Translations {
     sessionsCleared: string
     runDeleted: string
     runSwitched: string
+    storagePersistWarning: string
+    storageLoadWarning: string
+    profileSaved: string
+    profileApplied: string
+    profileNoMatch: string
+    profileDeleted: string
+    claimCopied: string
+    claimCopyFailed: string
   }
   exportLabels: {
     sheetSummary: string
@@ -307,9 +370,13 @@ export interface Translations {
     metricTotalOrders: string
     metricMatchedOrders: string
     metricToleranceOrders: string
+    metricToleranceNotes: string
+    metricToleranceVariance: string
     metricExceptionOrders: string
     metricMatchRate: string
     metricTotalCodVariance: string
+    metricNetCodVariance: string
+    metricTotalRemittanceVariance: string
     metricTotalFeeVariance: string
     metricTotalFinancialVariance: string
     metricResolvedIssues: string
@@ -320,8 +387,10 @@ export interface Translations {
     colRecordStatus: string
     colInternalCod: string
     colCarrierCod: string
+    colCodDelta: string
     colInternalFee: string
     colCarrierFee: string
+    colFeeDelta: string
     colIssueType: string
     colSeverity: string
     colField: string

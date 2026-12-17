@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -14,9 +14,11 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { CarrierBadge } from "@/components/ui/CarrierBadge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TablePagination } from "@/components/ui/TablePagination"
 import { ReconciliationBreakdown } from "@/components/dashboard/ReconciliationBreakdown"
 import { useImportStore } from "@/store/importStore"
 import {
+  isToleranceIssue,
   summarizeReconciliation,
   type IssueCategory,
   type ReconRecordStatus,
@@ -27,6 +29,7 @@ import { exportReconciliationXlsx } from "@/domain/export/reportExporter"
 import {
   buildExportLocaleLabels,
   formatDateTime,
+  formatSignedVnd,
   formatTemplate,
   formatVnd,
   useI18n,
@@ -46,10 +49,16 @@ export function Dashboard() {
   const [carrierFilter, setCarrierFilter] = useState<CarrierCode | "all">("all")
   const [statusFilter, setStatusFilter] = useState<ReconRecordStatus | "all">("all")
   const [searchQuery, setSearchQuery] = useState("")
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
   const [isExporting, setIsExporting] = useState(false)
 
   const activeRun = runs.find((r) => r.id === activeRunId) ?? null
   const hasData = reconResults.length > 0
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [activeRunId, carrierFilter, statusFilter, searchQuery, pageSize])
 
   const summary = useMemo(
     () => summarizeReconciliation(reconResults, resolutions),
@@ -75,11 +84,19 @@ export function Dashboard() {
     })
   }, [reconResults, carrierFilter, statusFilter, searchQuery])
 
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize))
+  const safePage = Math.min(currentPage, totalPages)
+  const paginatedRecords = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return filteredRecords.slice(start, start + pageSize)
+  }, [filteredRecords, safePage, pageSize])
+
   const handleLoadDemo = (preset: DemoPresetId) => {
     const run = loadDemoPreset(preset)
     setCarrierFilter("all")
     setStatusFilter("all")
     setSearchQuery("")
+    setCurrentPage(1)
     addToast(formatTemplate(t.toasts.demoLoaded, { name: run.name }), "success")
   }
 
@@ -88,11 +105,13 @@ export function Dashboard() {
     setIsExporting(true)
     try {
       const issueItems = reconResults.flatMap((record) =>
-        record.issues.map((issue) => ({
-          record,
-          issue,
-          resolution: resolutions[issue.id] ?? { status: "open" as const, note: "", updatedAt: "" },
-        }))
+        record.issues
+          .filter((issue) => !isToleranceIssue(issue))
+          .map((issue) => ({
+            record,
+            issue,
+            resolution: resolutions[issue.id] ?? { status: "open" as const, note: "", updatedAt: "" },
+          }))
       )
       await exportReconciliationXlsx({
         runName: activeRun?.name ?? t.wizard.defaultRunName,
@@ -111,6 +130,15 @@ export function Dashboard() {
   const handleSelectCategory = (category: IssueCategory) => {
     navigate(`/exceptions?category=${encodeURIComponent(category)}`)
   }
+
+  const demoPresetButtons: { id: DemoPresetId; label: string }[] = [
+    { id: "multi", label: t.dashboard.presetMulti },
+    { id: "ghn", label: t.dashboard.presetGhn },
+    { id: "ghtk", label: t.dashboard.presetGhtk },
+    { id: "viettelpost", label: t.dashboard.presetVtp },
+    { id: "jt", label: t.dashboard.presetJt },
+    { id: "spx", label: t.dashboard.presetSpx },
+  ]
 
   if (!hasData) {
     return (
@@ -150,15 +178,16 @@ export function Dashboard() {
 
             <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
               <span className="text-muted-foreground mr-1">{t.dashboard.demoPresetsLabel}:</span>
-              <Button variant="secondary" size="sm" onClick={() => handleLoadDemo("ghn")}>
-                {t.dashboard.presetGhn}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => handleLoadDemo("ghtk")}>
-                {t.dashboard.presetGhtk}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => handleLoadDemo("viettelpost")}>
-                {t.dashboard.presetVtp}
-              </Button>
+              {demoPresetButtons.slice(1).map((preset) => (
+                <Button
+                  key={preset.id}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleLoadDemo(preset.id)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6 border-t border-border">
@@ -217,14 +246,7 @@ export function Dashboard() {
       {/* Quick Demo Preset Bar */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs">
         <span className="font-medium text-muted-foreground mr-1">{t.dashboard.demoPresetsLabel}:</span>
-        {(
-          [
-            { id: "multi", label: t.dashboard.presetMulti },
-            { id: "ghn", label: t.dashboard.presetGhn },
-            { id: "ghtk", label: t.dashboard.presetGhtk },
-            { id: "viettelpost", label: t.dashboard.presetVtp },
-          ] as { id: DemoPresetId; label: string }[]
-        ).map((preset) => (
+        {demoPresetButtons.map((preset) => (
           <button
             key={preset.id}
             type="button"
@@ -278,8 +300,15 @@ export function Dashboard() {
               {formatVnd(summary.totalFinancialVariance, locale)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {formatTemplate(t.dashboard.kpiVarianceExceptionsCount, { count: summary.exceptionOrders })} ·{" "}
-              {t.dashboard.kpiTotalVarianceHint}
+              {formatTemplate(t.dashboard.kpiVarianceExceptionsCount, { count: summary.exceptionOrders })}
+              {summary.toleranceIssueCount > 0 && (
+                <>
+                  {" · "}
+                  {formatTemplate(t.dashboard.kpiToleranceNotesHint, {
+                    count: summary.toleranceIssueCount,
+                  })}
+                </>
+              )}
             </p>
           </CardContent>
         </Card>
@@ -386,20 +415,20 @@ export function Dashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRecords.length === 0 ? (
+                {paginatedRecords.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">
                       {t.dashboard.noMatchingOrders}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredRecords.map((rec) => {
+                  paginatedRecords.map((rec) => {
                     const intCod = Number(rec.internalRow?.cod_amount ?? 0)
                     const carCod = Number(rec.carrierRow?.cod_amount ?? 0)
                     const intFee = Number(rec.internalRow?.shipping_fee ?? 0)
                     const carFee = Number(rec.carrierRow?.shipping_fee ?? 0)
-                    const codDiff = rec.internalRow && rec.carrierRow && intCod !== carCod
-                    const feeDiff = rec.internalRow && rec.carrierRow && intFee !== carFee
+                    const codDelta = rec.internalRow && rec.carrierRow ? carCod - intCod : 0
+                    const feeDelta = rec.internalRow && rec.carrierRow ? carFee - intFee : 0
 
                     return (
                       <TableRow key={rec.id}>
@@ -419,14 +448,36 @@ export function Dashboard() {
                         </TableCell>
                         <TableCell className="text-right font-mono-code text-xs whitespace-nowrap">
                           <div>{rec.internalRow ? formatVnd(intCod, locale) : "—"}</div>
-                          <div className={codDiff ? "text-destructive font-medium" : "text-muted-foreground"}>
+                          <div
+                            className={
+                              codDelta < 0
+                                ? "text-destructive font-medium"
+                                : codDelta > 0
+                                  ? "text-warning font-medium"
+                                  : "text-muted-foreground"
+                            }
+                          >
                             {rec.carrierRow ? formatVnd(carCod, locale) : "—"}
+                            {codDelta !== 0 && (
+                              <span className="ml-1 text-[10px]">({formatSignedVnd(codDelta, locale)})</span>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-mono-code text-xs whitespace-nowrap">
                           <div>{rec.internalRow ? formatVnd(intFee, locale) : "—"}</div>
-                          <div className={feeDiff ? "text-warning font-medium" : "text-muted-foreground"}>
+                          <div
+                            className={
+                              feeDelta > 0
+                                ? "text-warning font-medium"
+                                : feeDelta < 0
+                                  ? "text-success font-medium"
+                                  : "text-muted-foreground"
+                            }
+                          >
                             {rec.carrierRow ? formatVnd(carFee, locale) : "—"}
+                            {feeDelta !== 0 && (
+                              <span className="ml-1 text-[10px]">({formatSignedVnd(feeDelta, locale)})</span>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -458,7 +509,7 @@ export function Dashboard() {
                                   }
                                   className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
                                 >
-                                  <Badge variant={iss.severity === "low" ? "warning" : "destructive"}>
+                                  <Badge variant={isToleranceIssue(iss) ? "warning" : "destructive"}>
                                     {t.issueTypes[iss.issueType].label}
                                   </Badge>
                                 </button>
@@ -473,14 +524,14 @@ export function Dashboard() {
               </TableBody>
             </Table>
           </div>
-          <div className="px-4 py-2.5 border-t border-border bg-muted/30 text-xs text-muted-foreground flex items-center justify-between">
-            <span>
-              {formatTemplate(t.dashboard.showingOrdersCount, {
-                shown: filteredRecords.length,
-                total: reconResults.length,
-              })}
-            </span>
-          </div>
+          <TablePagination
+            totalItems={filteredRecords.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            testIdPrefix="dashboard-orders"
+          />
         </CardContent>
       </Card>
     </div>

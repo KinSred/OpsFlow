@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || "/",
   plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
@@ -11,6 +12,7 @@ export default defineConfig({
     },
   },
   build: {
+    chunkSizeWarningLimit: 1050,
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -20,8 +22,8 @@ export default defineConfig({
               test: /[/\\]node_modules[/\\](react|react-dom|scheduler|react-router|react-router-dom)[/\\]/,
             },
             {
-              name: "xlsx-vendor",
-              test: /[/\\]node_modules[/\\]xlsx[/\\]/,
+              name: "excel-vendor",
+              test: /[/\\]node_modules[/\\]exceljs[/\\]/,
             },
           ],
         },

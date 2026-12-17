@@ -1,7 +1,14 @@
-import type { ImportEngine, ParseResult } from "./ImportEngine"
+import type { ImportEngine, ParsePreviewOptions, ParseResult } from "./ImportEngine"
 import type { SourceType } from "./columnInference"
 import type { ColumnMappingInput } from "./normalization"
 import type { ReconRecord, RuleConfig } from "../reconciliation/engine"
+
+export interface ReconciliationFileInput {
+  file: File
+  mappings: ColumnMappingInput[]
+  sheetName?: string
+  headerRowIndex?: number
+}
 
 export class ClientImportAdapter implements ImportEngine {
   private worker: Worker | null = null
@@ -10,7 +17,8 @@ export class ClientImportAdapter implements ImportEngine {
   async parsePreview(
     file: File,
     sourceType: SourceType,
-    onProgress?: (progress: number) => void
+    onProgress?: (progress: number) => void,
+    options?: ParsePreviewOptions
   ): Promise<ParseResult> {
     this.terminate()
 
@@ -52,15 +60,13 @@ export class ClientImportAdapter implements ImportEngine {
         reject(new Error(err.message || "Worker error"))
       }
 
-      this.worker.postMessage({ type: "parse_preview", file, sourceType })
+      this.worker.postMessage({ type: "parse_preview", file, sourceType, options })
     })
   }
 
   async runReconciliation(
-    internalFile: File,
-    carrierFile: File,
-    internalMappings: ColumnMappingInput[],
-    carrierMappings: ColumnMappingInput[],
+    internalInput: ReconciliationFileInput,
+    carrierInputs: ReconciliationFileInput[],
     ruleConfig?: RuleConfig
   ): Promise<ReconRecord[]> {
     this.terminate()
@@ -89,10 +95,8 @@ export class ClientImportAdapter implements ImportEngine {
 
       this.worker.postMessage({
         type: "run_reconciliation",
-        internalFile,
-        carrierFile,
-        internalMappings,
-        carrierMappings,
+        internalInput,
+        carrierInputs,
         ruleConfig,
       })
     })

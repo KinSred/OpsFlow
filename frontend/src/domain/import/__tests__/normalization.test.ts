@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
+  diffDaysIso,
   normalizeCarrier,
+  normalizeDate,
   normalizeNumber,
   normalizeRecord,
   normalizeStatus,
@@ -61,11 +63,35 @@ describe("normalization", () => {
     })
   })
 
+  describe("normalizeDate & diffDaysIso", () => {
+    it("normalizes Vietnamese DD/MM/YYYY, ISO dates, Excel Date objects, and Excel serials", () => {
+      expect(normalizeDate("15/12/2026")).toBe("2026-12-15")
+      expect(normalizeDate("09-12-2026 14:35:00")).toBe("2026-12-09")
+      expect(normalizeDate("08:15 05/11/2026")).toBe("2026-11-05")
+      expect(normalizeDate("2026-12-10")).toBe("2026-12-10")
+      expect(normalizeDate("2026-12-10T18:22:00Z")).toBe("2026-12-10")
+      expect(normalizeDate(new Date(Date.UTC(2026, 11, 12)))).toBe("2026-12-12")
+      // 46368 = 2026-12-12 in Excel 1900 date system
+      expect(normalizeDate(46368)).toBe("2026-12-12")
+      expect(normalizeDate("46368")).toBe("2026-12-12")
+    })
+
+    it("returns null for empty or invalid calendar dates and computes signed day diffs", () => {
+      expect(normalizeDate("")).toBeNull()
+      expect(normalizeDate(null)).toBeNull()
+      expect(normalizeDate("31/02/2026")).toBeNull()
+      expect(normalizeDate("not a date")).toBeNull()
+      expect(diffDaysIso("2026-12-14", "2026-12-10")).toBe(4)
+      expect(diffDaysIso("2026-12-07", "2026-12-10")).toBe(-3)
+    })
+  })
+
   describe("normalizeStatus", () => {
     it("maps Vietnamese and English carrier statuses canonically", () => {
       expect(normalizeStatus("Đã giao hàng")).toBe("delivered")
       expect(normalizeStatus("Giao thành công")).toBe("delivered")
       expect(normalizeStatus("Phát thành công")).toBe("delivered")
+      expect(normalizeStatus("Ký nhận thành công")).toBe("delivered")
       expect(normalizeStatus("Hoàn thành")).toBe("delivered")
       expect(normalizeStatus("Delivered")).toBe("delivered")
 
@@ -86,17 +112,21 @@ describe("normalization", () => {
   })
 
   describe("normalizeCarrier", () => {
-    it("detects carrier from raw column or tracking prefix", () => {
+    it("detects GHN, GHTK, ViettelPost, J&T Express, and SPX Express from carrier or tracking prefix", () => {
       expect(normalizeCarrier("Giao Hàng Nhanh")).toBe("GHN")
       expect(normalizeCarrier(undefined, "GHTK-882101")).toBe("GHTK")
       expect(normalizeCarrier(undefined, "VTP-551401")).toBe("ViettelPost")
       expect(normalizeCarrier(undefined, "VT-0001")).toBe("ViettelPost")
+      expect(normalizeCarrier("J&T Express")).toBe("JT")
+      expect(normalizeCarrier(undefined, "JT-901201")).toBe("JT")
+      expect(normalizeCarrier("Shopee Express")).toBe("SPX")
+      expect(normalizeCarrier(undefined, "SPXVN-662101")).toBe("SPX")
       expect(normalizeCarrier(undefined, "CUSTOM-001", "GHN")).toBe("GHN")
     })
   })
 
   describe("normalizeRecord", () => {
-    it("normalizes all mapped fields including kg weight conversion and carrier fallback", () => {
+    it("normalizes all mapped fields including kg weight, delivery date, surcharge, and carrier fallback", () => {
       const normalized = normalizeRecord(
         {
           "Mã ĐH": "GHTK-882103",
@@ -107,6 +137,7 @@ describe("normalization", () => {
           "Tiền thực nhận": "1.066.000",
           "Trạng thái ĐH": "Đã giao",
           "Cân nặng (kg)": "1.4",
+          "Ngày giao": "15/12/2026",
         },
         [
           { sourceColumn: "Mã ĐH", targetField: "tracking_code" },
@@ -117,6 +148,7 @@ describe("normalization", () => {
           { sourceColumn: "Tiền thực nhận", targetField: "cod_remittance" },
           { sourceColumn: "Trạng thái ĐH", targetField: "status" },
           { sourceColumn: "Cân nặng (kg)", targetField: "weight" },
+          { sourceColumn: "Ngày giao", targetField: "delivery_date" },
         ]
       )
 
@@ -130,6 +162,7 @@ describe("normalization", () => {
         status: "delivered",
         raw_status: "Đã giao",
         weight: 1400,
+        delivery_date: "2026-12-15",
         carrier: "GHTK",
       })
     })

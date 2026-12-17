@@ -87,7 +87,8 @@ export function DataPreview({ parseResult }: DataPreviewProps) {
                   <TableRow key={rIdx}>
                     {preview.columns.map((col, cIdx) => {
                       const val = row[col]
-                      const isEmpty = val === null || val === undefined || String(val).trim() === ""
+                      const text = val instanceof Date ? val.toISOString().slice(0, 10) : val === null || val === undefined ? "" : String(val)
+                      const isEmpty = text.trim() === ""
                       return (
                         <TableCell
                           key={cIdx}
@@ -97,7 +98,7 @@ export function DataPreview({ parseResult }: DataPreviewProps) {
                               : "text-xs whitespace-nowrap font-mono-code"
                           }
                         >
-                          {isEmpty ? t.wizard.previewEmptyCell : String(val).slice(0, 60)}
+                          {isEmpty ? t.wizard.previewEmptyCell : text.slice(0, 60)}
                         </TableCell>
                       )
                     })}

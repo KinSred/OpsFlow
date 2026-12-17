@@ -1,6 +1,15 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { CheckCircle2, RotateCcw, Save, SlidersHorizontal, Trash2, FolderOpen } from "lucide-react"
+import {
+  AlertTriangle,
+  Bookmark,
+  CheckCircle2,
+  FolderOpen,
+  RotateCcw,
+  Save,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -17,8 +26,11 @@ export function HistoryPage() {
   const runs = useImportStore((state) => state.runs)
   const activeRunId = useImportStore((state) => state.activeRunId)
   const ruleConfig = useImportStore((state) => state.ruleConfig)
+  const mappingProfiles = useImportStore((state) => state.mappingProfiles)
+  const storageWarning = useImportStore((state) => state.storageWarning)
   const selectRun = useImportStore((state) => state.selectRun)
   const deleteRun = useImportStore((state) => state.deleteRun)
+  const deleteMappingProfile = useImportStore((state) => state.deleteMappingProfile)
   const clearAllSessions = useImportStore((state) => state.clearAllSessions)
   const updateRuleConfig = useImportStore((state) => state.updateRuleConfig)
   const resetRuleConfig = useImportStore((state) => state.resetRuleConfig)
@@ -29,7 +41,12 @@ export function HistoryPage() {
   const [shippingFee, setShippingFee] = useState(String(ruleConfig.tolerance.shippingFee))
   const [surcharge, setSurcharge] = useState(String(ruleConfig.tolerance.surcharge))
   const [weightGrams, setWeightGrams] = useState(String(ruleConfig.tolerance.weightGrams))
-  const [weightPercent, setWeightPercent] = useState(String(Math.round(ruleConfig.tolerance.weightPercent * 100)))
+  const [weightPercent, setWeightPercent] = useState(
+    String(Math.round(ruleConfig.tolerance.weightPercent * 100))
+  )
+  const [deliveryDateDays, setDeliveryDateDays] = useState(
+    String(ruleConfig.tolerance.deliveryDateDays)
+  )
 
   const handleSaveRules = (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,7 +58,7 @@ export function HistoryPage() {
         surcharge: Math.max(0, Number(surcharge) || 0),
         weightGrams: Math.max(0, Number(weightGrams) || 0),
         weightPercent: Math.max(0, Math.min(100, Number(weightPercent) || 0)) / 100,
-        deliveryDateDays: ruleConfig.tolerance.deliveryDateDays,
+        deliveryDateDays: Math.max(0, Number(deliveryDateDays) || 0),
       },
     })
     addToast(t.toasts.rulesSaved, "success")
@@ -54,6 +71,7 @@ export function HistoryPage() {
     setSurcharge(String(DEFAULT_RULE_CONFIG.tolerance.surcharge))
     setWeightGrams(String(DEFAULT_RULE_CONFIG.tolerance.weightGrams))
     setWeightPercent(String(Math.round(DEFAULT_RULE_CONFIG.tolerance.weightPercent * 100)))
+    setDeliveryDateDays(String(DEFAULT_RULE_CONFIG.tolerance.deliveryDateDays))
     addToast(t.toasts.rulesReset, "info")
   }
 
@@ -69,6 +87,16 @@ export function HistoryPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t.history.title}</h1>
         <p className="text-sm text-muted-foreground mt-1">{t.history.subtitle}</p>
       </div>
+
+      {storageWarning && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5"
+        >
+          <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+          <span>{t.toasts.storagePersistWarning}</span>
+        </div>
+      )}
 
       {/* Saved Runs History */}
       <Card>
@@ -199,6 +227,63 @@ export function HistoryPage() {
         </CardContent>
       </Card>
 
+      {/* Saved Column Mapping Profiles */}
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex items-center gap-2">
+            <Bookmark className="h-4 w-4 text-primary" />
+            <CardTitle>{t.history.profilesSectionTitle}</CardTitle>
+          </div>
+          <CardDescription>{t.history.profilesSectionSubtitle}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {mappingProfiles.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t.history.noProfilesDesc}</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {mappingProfiles.map((profile) => {
+                const mappedCount = profile.mappings.filter((m) => Boolean(m.targetField)).length
+                return (
+                  <div
+                    key={profile.id}
+                    className="rounded-xl border border-border bg-muted/20 p-3.5 flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground truncate">
+                          {profile.name}
+                        </span>
+                        <Badge variant={profile.sourceType === "internal" ? "secondary" : "info"}>
+                          {profile.sourceType === "internal"
+                            ? t.history.profileTypeInternal
+                            : t.history.profileTypeCarrier}
+                        </Badge>
+                      </div>
+                      <div className="text-xs text-muted-foreground font-mono-code">
+                        {formatTemplate(t.history.profileFieldsMapped, { count: mappedCount })} ·{" "}
+                        {formatDateTime(profile.updatedAt, locale)}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`${t.wizard.deleteProfileAria} ${profile.name}`}
+                      className="text-muted-foreground hover:text-destructive shrink-0"
+                      onClick={() => {
+                        deleteMappingProfile(profile.id)
+                        addToast(t.toasts.profileDeleted, "info")
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Default Tolerance Rules */}
       <Card>
         <CardHeader className="pb-4">
@@ -216,15 +301,15 @@ export function HistoryPage() {
                 <label htmlFor="rule-cod" className="text-xs font-medium text-foreground block">
                   {t.wizard.codToleranceLabel}
                 </label>
-                  <Input
-                    id="rule-cod"
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={cod}
-                    onChange={(e) => setCod(e.target.value)}
-                    className="font-mono-code"
-                  />
+                <Input
+                  id="rule-cod"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={cod}
+                  onChange={(e) => setCod(e.target.value)}
+                  className="font-mono-code"
+                />
                 <p className="text-xs text-muted-foreground">{t.history.codToleranceHelp}</p>
               </div>
 
@@ -291,6 +376,22 @@ export function HistoryPage() {
                   className="font-mono-code"
                 />
                 <p className="text-xs text-muted-foreground">{t.history.weightPercentHelp}</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="rule-delivery-days" className="text-xs font-medium text-foreground block">
+                  {t.history.deliveryDateDaysLabel}
+                </label>
+                <Input
+                  id="rule-delivery-days"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={deliveryDateDays}
+                  onChange={(e) => setDeliveryDateDays(e.target.value)}
+                  className="font-mono-code"
+                />
+                <p className="text-xs text-muted-foreground">{t.history.deliveryDateDaysHelp}</p>
               </div>
             </div>
 

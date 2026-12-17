@@ -1,5 +1,7 @@
 import { create } from "zustand"
 import type { ParseResult } from "../domain/import/ImportEngine"
+import type { SourceType } from "../domain/import/columnInference"
+import { stripDiacritics } from "../domain/import/normalization"
 import {
   DEFAULT_RULE_CONFIG,
   type IssueResolution,
@@ -8,22 +10,39 @@ import {
   type RuleConfig,
 } from "../domain/reconciliation/engine"
 import { buildDemoReconciliation, type DemoPresetId } from "../domain/demo/demoDatasets"
+import { loadWorkspaceFromDb, saveWorkspaceToDb } from "./sessionDb"
+import { useI18n } from "../i18n/useI18n"
 
-const STORAGE_KEY = "opsflow:sessions:v1"
-const MAX_SAVED_RUNS = 15
+const MAX_SAVED_RUNS = 30
 
 export type FieldMapping = {
   sourceColumn: string
   targetField: string | null
 }
 
+export interface MappingProfile {
+  id: string
+  name: string
+  sourceType: SourceType
+  mappings: FieldMapping[]
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ImportSessionState {
   file: File | null
   parseResult: ParseResult | null
+  selectedSheet?: string
+  headerRowIndex?: number
   isProcessing: boolean
   progress: number
   error: string | null
   mappings: FieldMapping[]
+}
+
+export interface CarrierFileSession extends ImportSessionState {
+  id: string
+  file: File
 }
 
 export interface ReconciliationRun {
@@ -35,6 +54,7 @@ export interface ReconciliationRun {
   carrierLabel: string
   internalFileName: string
   carrierFileName: string
+  carrierFileNames?: string[]
   ruleConfig: RuleConfig
   records: ReconRecord[]
   resolutions: Record<string, IssueResolution>
@@ -46,82 +66,66 @@ export interface ToastItem {
   tone: "info" | "success" | "error"
 }
 
-interface PersistedSnapshot {
-  version: 1
-  runs: ReconciliationRun[]
-  activeRunId: string | null
-  ruleConfig: RuleConfig
-}
-
 const initialSessionState: ImportSessionState = {
   file: null,
   parseResult: null,
+  selectedSheet: undefined,
+  headerRowIndex: undefined,
   isProcessing: false,
   progress: 0,
   error: null,
   mappings: [],
 }
 
-function loadPersistedState(): {
-  runs: ReconciliationRun[]
-  activeRunId: string | null
-  ruleConfig: RuleConfig
-} {
-  if (typeof window === "undefined") {
-    return { runs: [], activeRunId: null, ruleConfig: DEFAULT_RULE_CONFIG }
-  }
-
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return { runs: [], activeRunId: null, ruleConfig: DEFAULT_RULE_CONFIG }
-    }
-    const parsed = JSON.parse(raw) as Partial<PersistedSnapshot>
-    const runs = Array.isArray(parsed.runs) ? parsed.runs : []
-    const activeRunId =
-      typeof parsed.activeRunId === "string" && runs.some((r) => r.id === parsed.activeRunId)
-        ? parsed.activeRunId
-        : runs[0]?.id ?? null
-    const ruleConfig: RuleConfig = {
-      tolerance: {
-        ...DEFAULT_RULE_CONFIG.tolerance,
-        ...(parsed.ruleConfig?.tolerance ?? {}),
-      },
-      defaultCarrier: parsed.ruleConfig?.defaultCarrier,
-    }
-    return { runs, activeRunId, ruleConfig }
-  } catch {
-    return { runs: [], activeRunId: null, ruleConfig: DEFAULT_RULE_CONFIG }
-  }
-}
-
-function savePersistedState(runs: ReconciliationRun[], activeRunId: string | null, ruleConfig: RuleConfig) {
-  if (typeof window === "undefined") return
-  try {
-    const payload: PersistedSnapshot = {
-      version: 1,
-      runs: runs.slice(0, MAX_SAVED_RUNS),
-      activeRunId,
-      ruleConfig,
-    }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
-  } catch {
-    // Ignore quota or private-mode localStorage errors
-  }
-}
-
 function generateId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
+function normalizeColumnKey(col: string): string {
+  return stripDiacritics(col).toLowerCase().replace(/\s+/g, " ").trim()
+}
+
+function applyProfileToMappings(
+  currentMappings: FieldMapping[],
+  profileMappings: FieldMapping[]
+): { nextMappings: FieldMapping[]; appliedCount: number } {
+  const exactMap = new Map<string, string | null>()
+  const normMap = new Map<string, string | null>()
+  for (const pm of profileMappings) {
+    exactMap.set(pm.sourceColumn, pm.targetField)
+    normMap.set(normalizeColumnKey(pm.sourceColumn), pm.targetField)
+  }
+
+  let appliedCount = 0
+  const nextMappings = currentMappings.map((m) => {
+    if (exactMap.has(m.sourceColumn)) {
+      appliedCount++
+      return { sourceColumn: m.sourceColumn, targetField: exactMap.get(m.sourceColumn) ?? null }
+    }
+    const norm = normalizeColumnKey(m.sourceColumn)
+    if (normMap.has(norm)) {
+      appliedCount++
+      return { sourceColumn: m.sourceColumn, targetField: normMap.get(norm) ?? null }
+    }
+    return { ...m }
+  })
+
+  return { nextMappings, appliedCount }
+}
+
 interface ImportState {
   internal: ImportSessionState
-  carrier: ImportSessionState
+  /** Multi-file carrier statements queue */
+  carrierFiles: CarrierFileSession[]
+  activeCarrierFileId: string | null
 
-  // Persisted runs & rules
+  // Persisted runs, rules & saved mapping profiles (IndexedDB)
   runs: ReconciliationRun[]
   activeRunId: string | null
   ruleConfig: RuleConfig
+  mappingProfiles: MappingProfile[]
+  isHydrated: boolean
+  storageWarning: string | null
 
   // Derived active-run shortcuts for convenience
   reconResults: ReconRecord[]
@@ -130,16 +134,42 @@ interface ImportState {
   // UI toasts
   toasts: ToastItem[]
 
-  // Wizard file session actions
-  setFile: (role: "internal" | "carrier", file: File | null) => void
-  setParseResult: (role: "internal" | "carrier", result: ParseResult | null) => void
-  setIsProcessing: (role: "internal" | "carrier", isProcessing: boolean) => void
-  setProgress: (role: "internal" | "carrier", progress: number) => void
-  setError: (role: "internal" | "carrier", error: string | null) => void
-  updateMapping: (role: "internal" | "carrier", sourceColumn: string, targetField: string | null) => void
-  autoMap: (role: "internal" | "carrier", inferences: ParseResult["schema"]["inferences"]) => void
-  reset: (role: "internal" | "carrier") => void
+  // IndexedDB hydration
+  hydrateStore: () => Promise<void>
+
+  // Internal file session actions
+  setInternalFile: (file: File | null) => void
+  setInternalParseResult: (result: ParseResult | null) => void
+  setInternalProcessing: (isProcessing: boolean) => void
+  setInternalProgress: (progress: number) => void
+  setInternalError: (error: string | null) => void
+  setInternalSheetAndHeader: (sheetName?: string, headerRowIndex?: number) => void
+  updateInternalMapping: (sourceColumn: string, targetField: string | null) => void
+  autoMapInternal: (inferences: ParseResult["schema"]["inferences"]) => void
+  resetInternal: () => void
+
+  // Multi-file carrier batch actions
+  addCarrierFile: (file: File) => string
+  removeCarrierFile: (fileId: string) => void
+  setActiveCarrierFile: (fileId: string | null) => void
+  setCarrierFileParseResult: (fileId: string, result: ParseResult | null) => void
+  setCarrierFileProcessing: (fileId: string, isProcessing: boolean) => void
+  setCarrierFileProgress: (fileId: string, progress: number) => void
+  setCarrierFileError: (fileId: string, error: string | null) => void
+  setCarrierFileSheetAndHeader: (fileId: string, sheetName?: string, headerRowIndex?: number) => void
+  updateCarrierFileMapping: (fileId: string, sourceColumn: string, targetField: string | null) => void
+  autoMapCarrierFile: (fileId: string, inferences: ParseResult["schema"]["inferences"]) => void
+  resetCarrierFiles: () => void
   resetWizardFiles: () => void
+
+  // Saved Mapping Profiles
+  saveMappingProfile: (name: string, sourceType: SourceType, mappings: FieldMapping[]) => MappingProfile
+  applyMappingProfile: (
+    role: SourceType,
+    profileId: string,
+    carrierFileId?: string
+  ) => number
+  deleteMappingProfile: (profileId: string) => void
 
   // Run lifecycle & persistence
   loadDemoPreset: (preset: DemoPresetId, customLabel?: string) => ReconciliationRun
@@ -148,6 +178,7 @@ interface ImportState {
     carrierLabel: string
     internalFileName: string
     carrierFileName: string
+    carrierFileNames?: string[]
     ruleConfig: RuleConfig
     records: ReconRecord[]
   }) => ReconciliationRun
@@ -168,258 +199,534 @@ interface ImportState {
   dismissToast: (id: string) => void
 }
 
-const initialPersisted = loadPersistedState()
-const initialActiveRun = initialPersisted.runs.find((r) => r.id === initialPersisted.activeRunId) ?? null
+let hasShownStorageWarningToast = false
 
-export const useImportStore = create<ImportState>((set, get) => ({
-  internal: { ...initialSessionState },
-  carrier: { ...initialSessionState },
-
-  runs: initialPersisted.runs,
-  activeRunId: initialPersisted.activeRunId,
-  ruleConfig: initialPersisted.ruleConfig,
-  reconResults: initialActiveRun?.records ?? [],
-  resolutions: initialActiveRun?.resolutions ?? {},
-  toasts: [],
-
-  setFile: (role, file) =>
-    set((state) => ({
-      [role]: { ...state[role], file, error: null, progress: 0 },
-    })),
-
-  setParseResult: (role, parseResult) =>
-    set((state) => ({
-      [role]: { ...state[role], parseResult },
-    })),
-
-  setIsProcessing: (role, isProcessing) =>
-    set((state) => ({
-      [role]: { ...state[role], isProcessing },
-    })),
-
-  setProgress: (role, progress) =>
-    set((state) => ({
-      [role]: { ...state[role], progress },
-    })),
-
-  setError: (role, error) =>
-    set((state) => ({
-      [role]: { ...state[role], error, isProcessing: false },
-    })),
-
-  updateMapping: (role, sourceColumn, targetField) =>
-    set((state) => {
-      const session = state[role]
-      const newMappings = session.mappings.map((m) => ({ ...m }))
-      const idx = newMappings.findIndex((m) => m.sourceColumn === sourceColumn)
-      if (idx >= 0) {
-        newMappings[idx].targetField = targetField
-      } else {
-        newMappings.push({ sourceColumn, targetField })
-      }
-      return {
-        [role]: { ...session, mappings: newMappings },
-      }
-    }),
-
-  autoMap: (role, inferences) =>
-    set((state) => ({
-      [role]: {
-        ...state[role],
-        mappings: inferences.map((inf) => ({
-          sourceColumn: inf.sourceColumn,
-          targetField: inf.inferredField,
-        })),
-      },
-    })),
-
-  reset: (role) =>
-    set({
-      [role]: { ...initialSessionState },
-    }),
-
-  resetWizardFiles: () =>
-    set({
-      internal: { ...initialSessionState },
-      carrier: { ...initialSessionState },
-    }),
-
-  loadDemoPreset: (preset, customLabel) => {
-    const ruleConfig = get().ruleConfig
-    const { meta, records } = buildDemoReconciliation(preset, ruleConfig)
-    const run: ReconciliationRun = {
-      id: generateId("run"),
-      name: customLabel ?? `Demo · ${meta.carrierLabel}`,
-      createdAt: new Date().toISOString(),
-      sourceType: "demo",
-      presetId: preset,
-      carrierLabel: meta.carrierLabel,
-      internalFileName: meta.internalFileName,
-      carrierFileName: meta.carrierFileName,
-      ruleConfig: {
-        tolerance: { ...ruleConfig.tolerance },
-        defaultCarrier: meta.defaultCarrier,
-      },
-      records,
-      resolutions: {},
+export const useImportStore = create<ImportState>((set, get) => {
+  const persistAsync = (overrides?: {
+    runs?: ReconciliationRun[]
+    activeRunId?: string | null
+    ruleConfig?: RuleConfig
+    mappingProfiles?: MappingProfile[]
+  }) => {
+    const state = get()
+    const payload = {
+      runs: (overrides?.runs ?? state.runs).slice(0, MAX_SAVED_RUNS),
+      activeRunId: overrides?.activeRunId !== undefined ? overrides.activeRunId : state.activeRunId,
+      ruleConfig: overrides?.ruleConfig ?? state.ruleConfig,
+      mappingProfiles: overrides?.mappingProfiles ?? state.mappingProfiles,
     }
 
-    const nextRuns = [run, ...get().runs].slice(0, MAX_SAVED_RUNS)
-    savePersistedState(nextRuns, run.id, ruleConfig)
-
-    set({
-      runs: nextRuns,
-      activeRunId: run.id,
-      reconResults: run.records,
-      resolutions: run.resolutions,
+    void saveWorkspaceToDb(payload).then((res) => {
+      if (!res.ok) {
+        const warningText = useI18n.getState().t.toasts.storagePersistWarning
+        set({ storageWarning: res.error ?? warningText })
+        if (!hasShownStorageWarningToast) {
+          hasShownStorageWarningToast = true
+          get().addToast(warningText, "error")
+        }
+      } else if (get().storageWarning !== null) {
+        set({ storageWarning: null })
+      }
     })
+  }
 
-    return run
-  },
+  return {
+    internal: { ...initialSessionState },
+    carrierFiles: [],
+    activeCarrierFileId: null,
 
-  saveUploadedRun: ({ name, carrierLabel, internalFileName, carrierFileName, ruleConfig, records }) => {
-    const run: ReconciliationRun = {
-      id: generateId("run"),
+    runs: [],
+    activeRunId: null,
+    ruleConfig: DEFAULT_RULE_CONFIG,
+    mappingProfiles: [],
+    isHydrated: false,
+    storageWarning: null,
+    reconResults: [],
+    resolutions: {},
+    toasts: [],
+
+    hydrateStore: async () => {
+      if (get().isHydrated) return
+      const res = await loadWorkspaceFromDb()
+      if (!res.ok && res.error) {
+        const warningText = useI18n.getState().t.toasts.storageLoadWarning
+        set({
+          isHydrated: true,
+          storageWarning: res.error,
+        })
+        if (!hasShownStorageWarningToast) {
+          hasShownStorageWarningToast = true
+          get().addToast(warningText, "error")
+        }
+        return
+      }
+
+      const data = res.data
+      if (!data) {
+        set({ isHydrated: true })
+        return
+      }
+
+      // Preserve any run already loaded before hydration resolved
+      const currentRuns = get().runs
+      const mergedRuns =
+        currentRuns.length > 0
+          ? [...currentRuns, ...data.runs.filter((r) => !currentRuns.some((cr) => cr.id === r.id))].slice(
+              0,
+              MAX_SAVED_RUNS
+            )
+          : data.runs
+      const activeId = get().activeRunId ?? data.activeRunId ?? mergedRuns[0]?.id ?? null
+      const activeRun = mergedRuns.find((r) => r.id === activeId) ?? null
+
+      set({
+        runs: mergedRuns,
+        activeRunId: activeId,
+        ruleConfig: data.ruleConfig,
+        mappingProfiles: data.mappingProfiles,
+        reconResults: activeRun?.records ?? [],
+        resolutions: activeRun?.resolutions ?? {},
+        isHydrated: true,
+        storageWarning: null,
+      })
+    },
+
+    // Internal session actions
+    setInternalFile: (file) =>
+      set((state) => ({
+        internal: {
+          ...state.internal,
+          file,
+          selectedSheet: undefined,
+          headerRowIndex: undefined,
+          error: null,
+          progress: 0,
+        },
+      })),
+
+    setInternalParseResult: (parseResult) =>
+      set((state) => ({
+        internal: {
+          ...state.internal,
+          parseResult,
+          selectedSheet: parseResult?.metadata.selectedSheet,
+          headerRowIndex: parseResult?.metadata.headerRowIndex,
+        },
+      })),
+
+    setInternalProcessing: (isProcessing) =>
+      set((state) => ({
+        internal: { ...state.internal, isProcessing },
+      })),
+
+    setInternalProgress: (progress) =>
+      set((state) => ({
+        internal: { ...state.internal, progress },
+      })),
+
+    setInternalError: (error) =>
+      set((state) => ({
+        internal: { ...state.internal, error, isProcessing: false },
+      })),
+
+    setInternalSheetAndHeader: (selectedSheet, headerRowIndex) =>
+      set((state) => ({
+        internal: { ...state.internal, selectedSheet, headerRowIndex },
+      })),
+
+    updateInternalMapping: (sourceColumn, targetField) =>
+      set((state) => {
+        const next = state.internal.mappings.map((m) => ({ ...m }))
+        const idx = next.findIndex((m) => m.sourceColumn === sourceColumn)
+        if (idx >= 0) next[idx].targetField = targetField
+        else next.push({ sourceColumn, targetField })
+        return { internal: { ...state.internal, mappings: next } }
+      }),
+
+    autoMapInternal: (inferences) =>
+      set((state) => ({
+        internal: {
+          ...state.internal,
+          mappings: inferences.map((inf) => ({
+            sourceColumn: inf.sourceColumn,
+            targetField: inf.inferredField,
+          })),
+        },
+      })),
+
+    resetInternal: () =>
+      set({
+        internal: { ...initialSessionState },
+      }),
+
+    // Multi-file carrier actions
+    addCarrierFile: (file) => {
+      const id = generateId("cfile")
+      const entry: CarrierFileSession = {
+        ...initialSessionState,
+        id,
+        file,
+      }
+      set((state) => ({
+        carrierFiles: [...state.carrierFiles, entry],
+        activeCarrierFileId: state.activeCarrierFileId ?? id,
+      }))
+      return id
+    },
+
+    removeCarrierFile: (fileId) =>
+      set((state) => {
+        const next = state.carrierFiles.filter((f) => f.id !== fileId)
+        const nextActive =
+          state.activeCarrierFileId === fileId ? (next[0]?.id ?? null) : state.activeCarrierFileId
+        return {
+          carrierFiles: next,
+          activeCarrierFileId: nextActive,
+        }
+      }),
+
+    setActiveCarrierFile: (fileId) => set({ activeCarrierFileId: fileId }),
+
+    setCarrierFileParseResult: (fileId, parseResult) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === fileId
+            ? {
+                ...f,
+                parseResult,
+                selectedSheet: parseResult?.metadata.selectedSheet,
+                headerRowIndex: parseResult?.metadata.headerRowIndex,
+              }
+            : f
+        ),
+      })),
+
+    setCarrierFileProcessing: (fileId, isProcessing) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === fileId ? { ...f, isProcessing } : f
+        ),
+      })),
+
+    setCarrierFileProgress: (fileId, progress) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === fileId ? { ...f, progress } : f
+        ),
+      })),
+
+    setCarrierFileError: (fileId, error) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === fileId ? { ...f, error, isProcessing: false } : f
+        ),
+      })),
+
+    setCarrierFileSheetAndHeader: (fileId, selectedSheet, headerRowIndex) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === fileId ? { ...f, selectedSheet, headerRowIndex } : f
+        ),
+      })),
+
+    updateCarrierFileMapping: (fileId, sourceColumn, targetField) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) => {
+          if (f.id !== fileId) return f
+          const next = f.mappings.map((m) => ({ ...m }))
+          const idx = next.findIndex((m) => m.sourceColumn === sourceColumn)
+          if (idx >= 0) next[idx].targetField = targetField
+          else next.push({ sourceColumn, targetField })
+          return { ...f, mappings: next }
+        }),
+      })),
+
+    autoMapCarrierFile: (fileId, inferences) =>
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === fileId
+            ? {
+                ...f,
+                mappings: inferences.map((inf) => ({
+                  sourceColumn: inf.sourceColumn,
+                  targetField: inf.inferredField,
+                })),
+              }
+            : f
+        ),
+      })),
+
+    resetCarrierFiles: () =>
+      set({
+        carrierFiles: [],
+        activeCarrierFileId: null,
+      }),
+
+    resetWizardFiles: () =>
+      set({
+        internal: { ...initialSessionState },
+        carrierFiles: [],
+        activeCarrierFileId: null,
+      }),
+
+    // Saved Mapping Profiles
+    saveMappingProfile: (name, sourceType, mappings) => {
+      const trimmed = name.trim()
+      const now = new Date().toISOString()
+      const existing = get().mappingProfiles.find(
+        (p) => p.sourceType === sourceType && p.name.toLowerCase() === trimmed.toLowerCase()
+      )
+
+      const profile: MappingProfile = existing
+        ? {
+            ...existing,
+            name: trimmed,
+            mappings: mappings.map((m) => ({ ...m })),
+            updatedAt: now,
+          }
+        : {
+            id: generateId("profile"),
+            name: trimmed,
+            sourceType,
+            mappings: mappings.map((m) => ({ ...m })),
+            createdAt: now,
+            updatedAt: now,
+          }
+
+      const nextProfiles = existing
+        ? get().mappingProfiles.map((p) => (p.id === existing.id ? profile : p))
+        : [profile, ...get().mappingProfiles]
+
+      set({ mappingProfiles: nextProfiles })
+      persistAsync({ mappingProfiles: nextProfiles })
+      return profile
+    },
+
+    applyMappingProfile: (role, profileId, carrierFileId) => {
+      const profile = get().mappingProfiles.find((p) => p.id === profileId && p.sourceType === role)
+      if (!profile) return 0
+
+      if (role === "internal") {
+        const { nextMappings, appliedCount } = applyProfileToMappings(
+          get().internal.mappings,
+          profile.mappings
+        )
+        set((state) => ({
+          internal: { ...state.internal, mappings: nextMappings },
+        }))
+        return appliedCount
+      }
+
+      const targetId = carrierFileId ?? get().activeCarrierFileId ?? get().carrierFiles[0]?.id
+      const target = get().carrierFiles.find((f) => f.id === targetId)
+      if (!target) return 0
+
+      const { nextMappings, appliedCount } = applyProfileToMappings(
+        target.mappings,
+        profile.mappings
+      )
+      set((state) => ({
+        carrierFiles: state.carrierFiles.map((f) =>
+          f.id === target.id ? { ...f, mappings: nextMappings } : f
+        ),
+      }))
+      return appliedCount
+    },
+
+    deleteMappingProfile: (profileId) => {
+      const nextProfiles = get().mappingProfiles.filter((p) => p.id !== profileId)
+      set({ mappingProfiles: nextProfiles })
+      persistAsync({ mappingProfiles: nextProfiles })
+    },
+
+    // Run lifecycle
+    loadDemoPreset: (preset, customLabel) => {
+      const ruleConfig = get().ruleConfig
+      const { meta, records } = buildDemoReconciliation(preset, ruleConfig)
+      const run: ReconciliationRun = {
+        id: generateId("run"),
+        name: customLabel ?? `Demo · ${meta.carrierLabel}`,
+        createdAt: new Date().toISOString(),
+        sourceType: "demo",
+        presetId: preset,
+        carrierLabel: meta.carrierLabel,
+        internalFileName: meta.internalFileName,
+        carrierFileName: meta.carrierFileName,
+        ruleConfig: {
+          tolerance: { ...ruleConfig.tolerance },
+          defaultCarrier: meta.defaultCarrier,
+        },
+        records,
+        resolutions: {},
+      }
+
+      const nextRuns = [run, ...get().runs].slice(0, MAX_SAVED_RUNS)
+      set({
+        runs: nextRuns,
+        activeRunId: run.id,
+        reconResults: run.records,
+        resolutions: run.resolutions,
+      })
+      persistAsync({ runs: nextRuns, activeRunId: run.id })
+
+      return run
+    },
+
+    saveUploadedRun: ({
       name,
-      createdAt: new Date().toISOString(),
-      sourceType: "upload",
       carrierLabel,
       internalFileName,
       carrierFileName,
+      carrierFileNames,
       ruleConfig,
       records,
-      resolutions: {},
-    }
-
-    const nextRuns = [run, ...get().runs].slice(0, MAX_SAVED_RUNS)
-    savePersistedState(nextRuns, run.id, get().ruleConfig)
-
-    set({
-      runs: nextRuns,
-      activeRunId: run.id,
-      reconResults: run.records,
-      resolutions: run.resolutions,
-    })
-
-    return run
-  },
-
-  selectRun: (runId) => {
-    const target = get().runs.find((r) => r.id === runId)
-    if (!target) return
-    savePersistedState(get().runs, target.id, get().ruleConfig)
-    set({
-      activeRunId: target.id,
-      reconResults: target.records,
-      resolutions: target.resolutions,
-    })
-  },
-
-  deleteRun: (runId) => {
-    const nextRuns = get().runs.filter((r) => r.id !== runId)
-    const nextActive =
-      get().activeRunId === runId ? (nextRuns[0] ?? null) : (nextRuns.find((r) => r.id === get().activeRunId) ?? null)
-    const nextActiveId = nextActive?.id ?? null
-
-    savePersistedState(nextRuns, nextActiveId, get().ruleConfig)
-    set({
-      runs: nextRuns,
-      activeRunId: nextActiveId,
-      reconResults: nextActive?.records ?? [],
-      resolutions: nextActive?.resolutions ?? {},
-    })
-  },
-
-  clearAllSessions: () => {
-    savePersistedState([], null, get().ruleConfig)
-    set({
-      runs: [],
-      activeRunId: null,
-      reconResults: [],
-      resolutions: {},
-      internal: { ...initialSessionState },
-      carrier: { ...initialSessionState },
-    })
-  },
-
-  updateIssueResolution: (issueId, status, note) => {
-    const activeId = get().activeRunId
-    if (!activeId) return
-
-    const existing = get().resolutions[issueId]
-    const nextEntry: IssueResolution = {
-      status,
-      note: note !== undefined ? note : (existing?.note ?? ""),
-      updatedAt: new Date().toISOString(),
-    }
-
-    const nextResolutions = {
-      ...get().resolutions,
-      [issueId]: nextEntry,
-    }
-
-    const nextRuns = get().runs.map((run) =>
-      run.id === activeId ? { ...run, resolutions: nextResolutions } : run
-    )
-
-    savePersistedState(nextRuns, activeId, get().ruleConfig)
-    set({
-      resolutions: nextResolutions,
-      runs: nextRuns,
-    })
-  },
-
-  bulkUpdateResolution: (issueIds, status) => {
-    const activeId = get().activeRunId
-    if (!activeId || issueIds.length === 0) return
-
-    const now = new Date().toISOString()
-    const nextResolutions = { ...get().resolutions }
-
-    for (const id of issueIds) {
-      const existing = nextResolutions[id]
-      nextResolutions[id] = {
-        status,
-        note: existing?.note ?? "",
-        updatedAt: now,
+    }) => {
+      const run: ReconciliationRun = {
+        id: generateId("run"),
+        name,
+        createdAt: new Date().toISOString(),
+        sourceType: "upload",
+        carrierLabel,
+        internalFileName,
+        carrierFileName,
+        carrierFileNames,
+        ruleConfig,
+        records,
+        resolutions: {},
       }
-    }
 
-    const nextRuns = get().runs.map((run) =>
-      run.id === activeId ? { ...run, resolutions: nextResolutions } : run
-    )
+      const nextRuns = [run, ...get().runs].slice(0, MAX_SAVED_RUNS)
+      set({
+        runs: nextRuns,
+        activeRunId: run.id,
+        reconResults: run.records,
+        resolutions: run.resolutions,
+      })
+      persistAsync({ runs: nextRuns, activeRunId: run.id })
 
-    savePersistedState(nextRuns, activeId, get().ruleConfig)
-    set({
-      resolutions: nextResolutions,
-      runs: nextRuns,
-    })
-  },
+      return run
+    },
 
-  updateRuleConfig: (next) => {
-    savePersistedState(get().runs, get().activeRunId, next)
-    set({ ruleConfig: next })
-  },
+    selectRun: (runId) => {
+      const target = get().runs.find((r) => r.id === runId)
+      if (!target) return
+      set({
+        activeRunId: target.id,
+        reconResults: target.records,
+        resolutions: target.resolutions,
+      })
+      persistAsync({ activeRunId: target.id })
+    },
 
-  resetRuleConfig: () => {
-    savePersistedState(get().runs, get().activeRunId, DEFAULT_RULE_CONFIG)
-    set({ ruleConfig: DEFAULT_RULE_CONFIG })
-  },
+    deleteRun: (runId) => {
+      const nextRuns = get().runs.filter((r) => r.id !== runId)
+      const nextActive =
+        get().activeRunId === runId
+          ? (nextRuns[0] ?? null)
+          : (nextRuns.find((r) => r.id === get().activeRunId) ?? null)
+      const nextActiveId = nextActive?.id ?? null
 
-  addToast: (message, tone = "info") => {
-    const id = generateId("toast")
-    set((state) => ({
-      toasts: [...state.toasts.slice(-3), { id, message, tone }],
-    }))
-    if (typeof window !== "undefined") {
-      window.setTimeout(() => {
-        get().dismissToast(id)
-      }, 4200)
-    }
-  },
+      set({
+        runs: nextRuns,
+        activeRunId: nextActiveId,
+        reconResults: nextActive?.records ?? [],
+        resolutions: nextActive?.resolutions ?? {},
+      })
+      persistAsync({ runs: nextRuns, activeRunId: nextActiveId })
+    },
 
-  dismissToast: (id) =>
-    set((state) => ({
-      toasts: state.toasts.filter((toast) => toast.id !== id),
-    })),
-}))
+    clearAllSessions: () => {
+      set({
+        runs: [],
+        activeRunId: null,
+        reconResults: [],
+        resolutions: {},
+        internal: { ...initialSessionState },
+        carrierFiles: [],
+        activeCarrierFileId: null,
+      })
+      persistAsync({ runs: [], activeRunId: null })
+    },
+
+    updateIssueResolution: (issueId, status, note) => {
+      const activeId = get().activeRunId
+      if (!activeId) return
+
+      const existing = get().resolutions[issueId]
+      const nextEntry: IssueResolution = {
+        status,
+        note: note !== undefined ? note : (existing?.note ?? ""),
+        updatedAt: new Date().toISOString(),
+      }
+
+      const nextResolutions = {
+        ...get().resolutions,
+        [issueId]: nextEntry,
+      }
+
+      const nextRuns = get().runs.map((run) =>
+        run.id === activeId ? { ...run, resolutions: nextResolutions } : run
+      )
+
+      set({
+        resolutions: nextResolutions,
+        runs: nextRuns,
+      })
+      persistAsync({ runs: nextRuns, activeRunId: activeId })
+    },
+
+    bulkUpdateResolution: (issueIds, status) => {
+      const activeId = get().activeRunId
+      if (!activeId || issueIds.length === 0) return
+
+      const now = new Date().toISOString()
+      const nextResolutions = { ...get().resolutions }
+
+      for (const id of issueIds) {
+        const existing = nextResolutions[id]
+        nextResolutions[id] = {
+          status,
+          note: existing?.note ?? "",
+          updatedAt: now,
+        }
+      }
+
+      const nextRuns = get().runs.map((run) =>
+        run.id === activeId ? { ...run, resolutions: nextResolutions } : run
+      )
+
+      set({
+        resolutions: nextResolutions,
+        runs: nextRuns,
+      })
+      persistAsync({ runs: nextRuns, activeRunId: activeId })
+    },
+
+    updateRuleConfig: (next) => {
+      set({ ruleConfig: next })
+      persistAsync({ ruleConfig: next })
+    },
+
+    resetRuleConfig: () => {
+      set({ ruleConfig: DEFAULT_RULE_CONFIG })
+      persistAsync({ ruleConfig: DEFAULT_RULE_CONFIG })
+    },
+
+    addToast: (message, tone = "info") => {
+      const id = generateId("toast")
+      set((state) => ({
+        toasts: [...state.toasts.slice(-3), { id, message, tone }],
+      }))
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          get().dismissToast(id)
+        }, 4200)
+      }
+    },
+
+    dismissToast: (id) =>
+      set((state) => ({
+        toasts: state.toasts.filter((toast) => toast.id !== id),
+      })),
+  }
+})

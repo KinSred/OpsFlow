@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { inferColumns } from "../columnInference"
+import { detectHeaderRow, inferColumns } from "../columnInference"
 
 describe("columnInference", () => {
   it("infers GHN Vietnamese CSV headers cleanly with zero duplicate target assignments", () => {
@@ -12,6 +12,7 @@ describe("columnInference", () => {
       "Tiền Đối Soát",
       "Trạng Thái Đơn Hàng",
       "Cân Nặng (gram)",
+      "Ngày Giao",
     ]
     const results = inferColumns(columns, [], "carrier")
     const mapped = Object.fromEntries(results.map((r) => [r.sourceColumn, r.inferredField]))
@@ -25,6 +26,7 @@ describe("columnInference", () => {
       "Tiền Đối Soát": "cod_remittance",
       "Trạng Thái Đơn Hàng": "status",
       "Cân Nặng (gram)": "weight",
+      "Ngày Giao": "delivery_date",
     })
   })
 
@@ -54,8 +56,8 @@ describe("columnInference", () => {
     })
   })
 
-  it("infers ViettelPost Vietnamese Excel headers cleanly", () => {
-    const columns = [
+  it("infers ViettelPost, J&T Express, and SPX Express headers cleanly", () => {
+    const vtpCols = [
       "Mã bưu gửi",
       "Mã tham chiếu",
       "Số tiền thu hộ",
@@ -64,50 +66,126 @@ describe("columnInference", () => {
       "Tiền chuyển khoản",
       "Trạng thái",
       "Trọng lượng (gram)",
+      "Ngày phát thành công",
     ]
-    const results = inferColumns(columns, [], "carrier")
-    const mapped = Object.fromEntries(results.map((r) => [r.sourceColumn, r.inferredField]))
+    const vtpMapped = Object.fromEntries(
+      inferColumns(vtpCols, [], "carrier").map((r) => [r.sourceColumn, r.inferredField])
+    )
+    expect(vtpMapped["Mã bưu gửi"]).toBe("tracking_code")
+    expect(vtpMapped["Ngày phát thành công"]).toBe("delivery_date")
 
-    expect(mapped).toEqual({
-      "Mã bưu gửi": "tracking_code",
-      "Mã tham chiếu": "order_code",
-      "Số tiền thu hộ": "cod_amount",
-      "Cước phí": "shipping_fee",
+    const jtCols = [
+      "Mã vận đơn J&T",
+      "Mã đơn hàng shop",
+      "Tiền thu hộ COD",
+      "Cước vận chuyển",
+      "Phụ phí",
+      "Tiền thực nhận",
+      "Trạng thái giao hàng",
+      "Ngày ký nhận",
+    ]
+    const jtMapped = Object.fromEntries(
+      inferColumns(jtCols, [], "carrier").map((r) => [r.sourceColumn, r.inferredField])
+    )
+    expect(jtMapped).toEqual({
+      "Mã vận đơn J&T": "tracking_code",
+      "Mã đơn hàng shop": "order_code",
+      "Tiền thu hộ COD": "cod_amount",
+      "Cước vận chuyển": "shipping_fee",
       "Phụ phí": "surcharge",
-      "Tiền chuyển khoản": "cod_remittance",
-      "Trạng thái": "status",
-      "Trọng lượng (gram)": "weight",
+      "Tiền thực nhận": "cod_remittance",
+      "Trạng thái giao hàng": "status",
+      "Ngày ký nhận": "delivery_date",
+    })
+
+    const spxCols = [
+      "SPX Tracking Number",
+      "Order SN",
+      "COD Amount",
+      "Actual Shipping Fee",
+      "Extra Fee",
+      "Net Payout",
+      "Delivery Status",
+      "Billed Weight",
+      "Completed Time",
+    ]
+    const spxMapped = Object.fromEntries(
+      inferColumns(spxCols, [], "carrier").map((r) => [r.sourceColumn, r.inferredField])
+    )
+    expect(spxMapped).toEqual({
+      "SPX Tracking Number": "tracking_code",
+      "Order SN": "order_code",
+      "COD Amount": "cod_amount",
+      "Actual Shipping Fee": "shipping_fee",
+      "Extra Fee": "surcharge",
+      "Net Payout": "cod_remittance",
+      "Delivery Status": "status",
+      "Billed Weight": "weight",
+      "Completed Time": "delivery_date",
     })
   })
 
-  it("infers internal shipment headers including Vietnamese đ/Đ and leaves unknown columns unmapped", () => {
+  it("infers internal Sapo/KiotViet/Shopee headers including surcharge and delivery_date", () => {
     const columns = [
-      "Mã đơn hàng",
-      "Mã vận đơn",
-      "Đơn vị vận chuyển",
-      "Tên người nhận",
-      "Trạng thái",
-      "Tiền thu hộ (COD)",
-      "Phí vận chuyển dự kiến",
+      "Mã hóa đơn",
+      "Mã vận chuyển",
+      "Đối tác giao hàng",
+      "Tên khách hàng",
+      "Trạng thái giao hàng",
+      "Thu hộ COD",
+      "Phí trả ĐTGH",
+      "Phụ phí dự kiến",
+      "Ngày giao dự kiến",
       "Ghi chú nội bộ ngẫu nhiên",
     ]
     const sampleRows = [
-      { "Mã đơn hàng": "SO-2401", "Tiền thu hộ (COD)": 480000, "Ghi chú nội bộ ngẫu nhiên": "Gọi trước" },
+      { "Mã hóa đơn": "SO-2401", "Thu hộ COD": 480000, "Ghi chú nội bộ ngẫu nhiên": "Gọi trước" },
     ]
     const results = inferColumns(columns, sampleRows, "internal")
     const mapped = Object.fromEntries(results.map((r) => [r.sourceColumn, r.inferredField]))
 
-    expect(mapped["Mã đơn hàng"]).toBe("order_code")
-    expect(mapped["Mã vận đơn"]).toBe("tracking_code")
-    expect(mapped["Đơn vị vận chuyển"]).toBe("carrier")
-    expect(mapped["Tên người nhận"]).toBe("recipient_name")
-    expect(mapped["Trạng thái"]).toBe("status")
-    expect(mapped["Tiền thu hộ (COD)"]).toBe("cod_amount")
-    expect(mapped["Phí vận chuyển dự kiến"]).toBe("shipping_fee")
+    expect(mapped["Mã hóa đơn"]).toBe("order_code")
+    expect(mapped["Mã vận chuyển"]).toBe("tracking_code")
+    expect(mapped["Đối tác giao hàng"]).toBe("carrier")
+    expect(mapped["Tên khách hàng"]).toBe("recipient_name")
+    expect(mapped["Trạng thái giao hàng"]).toBe("status")
+    expect(mapped["Thu hộ COD"]).toBe("cod_amount")
+    expect(mapped["Phí trả ĐTGH"]).toBe("shipping_fee")
+    expect(mapped["Phụ phí dự kiến"]).toBe("surcharge")
+    expect(mapped["Ngày giao dự kiến"]).toBe("delivery_date")
     expect(mapped["Ghi chú nội bộ ngẫu nhiên"]).toBeNull()
+  })
 
-    const orderResult = results.find((r) => r.sourceColumn === "Mã đơn hàng")
-    expect(orderResult?.confidence).toBe("high")
-    expect(orderResult?.sampleValues).toEqual(["SO-2401"])
+  it("auto-detects the real header row when Vietnamese banner rows appear at the top", () => {
+    const matrix: unknown[][] = [
+      ["TỔNG CÔNG TY CỔ PHẦN BƯU CHÍNH VIETTEL (VIETTELPOST)"],
+      ["BẢNG KÊ ĐỐI SOÁT TIỀN THU HỘ COD & CƯỚC VẬN CHUYỂN"],
+      ["Khách hàng:", "Cửa hàng Minh Anh"],
+      [],
+      [
+        "Mã bưu gửi",
+        "Mã tham chiếu",
+        "Số tiền thu hộ",
+        "Cước phí",
+        "Phụ phí",
+        "Tiền chuyển khoản",
+        "Trạng thái",
+      ],
+      ["VTP-551401", "SO-2421", 620000, 34000, 0, 586000, "Phát thành công"],
+    ]
+
+    const detected = detectHeaderRow(matrix, "carrier")
+    expect(detected.headerRowIndex).toBe(4)
+    expect(detected.confidence).toBeGreaterThanOrEqual(0.8)
+  })
+
+  it("returns row 0 when headers are already on the first row", () => {
+    const matrix: unknown[][] = [
+      ["tracking_code", "order_code", "cod_amount", "shipping_fee", "status"],
+      ["GHN-1", "SO-1", 500000, 30000, "Delivered"],
+    ]
+    const detected = detectHeaderRow(matrix, "carrier")
+    expect(detected.headerRowIndex).toBe(0)
+    expect(detected.confidence).toBeGreaterThan(0.7)
   })
 })

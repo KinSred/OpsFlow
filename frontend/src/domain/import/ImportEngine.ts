@@ -5,11 +5,17 @@ export type FileMetadata = {
   size: number
   type: string
   sheetNames?: string[]
+  selectedSheet?: string
+  detectedHeaderRowIndex: number
+  headerRowIndex: number
+  headerConfidence: number
 }
 
 export type PreviewData = {
   columns: string[]
   rows: Record<string, unknown>[]
+  /** First up to 20 raw rows (0-indexed) as short text previews for manual header-row selection */
+  rawTopRows: string[][]
 }
 
 export type InferenceReasonCode = "exact_match" | "alias_match" | "no_match"
@@ -34,11 +40,17 @@ export type ParseResult = {
   totalRows: number
 }
 
+export interface ParsePreviewOptions {
+  sheetName?: string
+  headerRowIndex?: number
+}
+
 export interface ImportEngine {
   parsePreview(
     file: File,
     sourceType: SourceType,
-    onProgress?: (progress: number) => void
+    onProgress?: (progress: number) => void,
+    options?: ParsePreviewOptions
   ): Promise<ParseResult>
 
   cancel?(): void

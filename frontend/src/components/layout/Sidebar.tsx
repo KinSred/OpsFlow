@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useI18n } from "@/i18n/useI18n"
 import { useImportStore } from "@/store/importStore"
+import { isToleranceIssue } from "@/domain/reconciliation/engine"
 
 interface SidebarProps {
   mobileOpen: boolean
@@ -54,7 +55,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const runsCount = useImportStore((state) => state.runs.length)
 
   const openExceptionsCount = reconResults.reduce((acc, rec) => {
-    const openInRec = rec.issues.filter((i) => (resolutions[i.id]?.status ?? "open") !== "resolved").length
+    const openInRec = rec.issues.filter(
+      (i) => !isToleranceIssue(i) && (resolutions[i.id]?.status ?? "open") !== "resolved"
+    ).length
     return acc + openInRec
   }, 0)
 

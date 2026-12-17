@@ -69,6 +69,13 @@ export function formatVnd(amount: number, locale: Locale): string {
   return `${formatted} ₫`
 }
 
+export function formatSignedVnd(amount: number, locale: Locale): string {
+  const num = Number.isFinite(amount) ? Math.round(amount) : 0
+  const prefix = num > 0 ? "+" : ""
+  const formatted = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(num)
+  return `${prefix}${formatted} ₫`
+}
+
 export function formatDateTime(iso: string, locale: Locale): string {
   if (!iso) return "—"
   const date = new Date(iso)
@@ -113,9 +120,6 @@ export function formatIssueDifference(
   locale: Locale,
   t: Translations
 ): string | null {
-  if (issue.difference === null || issue.difference === undefined || issue.difference === "") {
-    return null
-  }
   if (issue.issueType === "STATUS_MISMATCH") {
     const map = t.canonicalStatus as Record<string, string>
     const intLabel =
@@ -128,12 +132,26 @@ export function formatIssueDifference(
         : "—"
     return `${intLabel} → ${carLabel}`
   }
-  if (typeof issue.difference === "number") {
+
+  const signed = typeof issue.signedDifference === "number" ? issue.signedDifference : null
+  const numeric = signed !== null ? signed : typeof issue.difference === "number" ? issue.difference : null
+
+  if (numeric !== null) {
     if (issue.fieldName === "weight") {
-      const numFmt = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(issue.difference)
-      return `${numFmt} g`
+      const prefix = signed !== null && numeric > 0 ? "+" : ""
+      const numFmt = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(numeric)
+      return `${prefix}${numFmt} g`
     }
-    return formatVnd(issue.difference, locale)
+    if (issue.fieldName === "delivery_date") {
+      const prefix = signed !== null && numeric > 0 ? "+" : ""
+      const unit = locale === "vi" ? "ngày" : Math.abs(numeric) === 1 ? "day" : "days"
+      return `${prefix}${numeric} ${unit}`
+    }
+    return signed !== null ? formatSignedVnd(numeric, locale) : formatVnd(numeric, locale)
+  }
+
+  if (issue.difference === null || issue.difference === undefined || issue.difference === "") {
+    return null
   }
   return String(issue.difference)
 }
@@ -156,6 +174,12 @@ export function formatIssueTolerance(
     )
     return `${numFmt} g / ${weightMatch[2]}`
   }
+  const dayMatch = /^(\d+)\s*d$/i.exec(tolerance.trim())
+  if (dayMatch) {
+    const days = Number.parseInt(dayMatch[1], 10)
+    const unit = locale === "vi" ? "ngày" : days === 1 ? "day" : "days"
+    return `${days} ${unit}`
+  }
   return tolerance
 }
 
@@ -177,8 +201,12 @@ export function buildExportLocaleLabels(t: Translations, locale: Locale = "en"):
       return value
     },
     formatDifference: (issue) => {
-      if (issue.difference === null || issue.difference === undefined || issue.difference === "") return ""
+      if (issue.issueType === "STATUS_MISMATCH") {
+        return formatIssueDifference(issue, locale, t) ?? ""
+      }
+      if (typeof issue.signedDifference === "number") return issue.signedDifference
       if (typeof issue.difference === "number") return issue.difference
+      if (issue.difference === null || issue.difference === undefined || issue.difference === "") return ""
       return formatIssueDifference(issue, locale, t) ?? ""
     },
     formatTolerance: (tolerance) => formatIssueTolerance(tolerance, locale, t) ?? "—",
