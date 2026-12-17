@@ -1,6 +1,6 @@
-# Contributing to OpsFlow
+# Contributing to EzRecon
 
-Thank you for your interest in contributing to **OpsFlow**!
+Thank you for your interest in contributing to **EzRecon** (`KinSred/ez-recon`)!
 
 ## Development Setup
 

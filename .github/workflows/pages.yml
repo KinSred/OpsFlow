@@ -39,7 +39,8 @@ jobs:
 
       - name: Build static bundle for GitHub Pages
         env:
-          VITE_BASE_PATH: /OpsFlow/
+          VITE_BASE_PATH: /ez-recon/
+          VITE_SITE_URL: https://kinsred.github.io/ez-recon
         run: npm run build
 
       - name: Upload Pages artifact

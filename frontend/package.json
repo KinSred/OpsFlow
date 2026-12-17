@@ -1,8 +1,8 @@
 {
-  "name": "opsflow-web",
+  "name": "ez-recon-web",
   "private": true,
-  "version": "1.1.0",
-  "description": "EzRecon (formerly OpsFlow) — Open-source logistics and COD reconciliation workbench (EzManager Ecosystem)",
+  "version": "1.2.0",
+  "description": "EzRecon — Open-source logistics and COD reconciliation workbench (EzManager Ecosystem)",
   "license": "MIT",
   "type": "module",
   "scripts": {

@@ -14,7 +14,7 @@ export const en: Translations = {
     openMenu: "Open navigation menu",
     closeMenu: "Close navigation menu",
     localPrivacyNote: "Processed locally in your browser. Files never leave your device.",
-    versionLabel: "v1.1.0 · MIT",
+    versionLabel: "v1.2.0 · MIT",
   },
   header: {
     activeRun: "Active run",

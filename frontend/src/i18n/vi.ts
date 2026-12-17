@@ -14,7 +14,7 @@ export const vi: Translations = {
     openMenu: "Mở menu điều hướng",
     closeMenu: "Đóng menu điều hướng",
     localPrivacyNote: "Xử lý hoàn toàn trên trình duyệt. Dữ liệu bảng kê không rời khỏi máy của bạn.",
-    versionLabel: "v1.1.0 · MIT",
+    versionLabel: "v1.2.0 · MIT",
   },
   header: {
     activeRun: "Phiên hiện tại",

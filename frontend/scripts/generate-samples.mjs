@@ -76,7 +76,7 @@ function styleHeaderRow(row) {
   row.fill = {
     type: "pattern",
     pattern: "solid",
-    fgColor: { argb: "FF0F5E7A" },
+    fgColor: { argb: "FF4338CA" },
   }
   row.alignment = { vertical: "middle" }
 }
@@ -84,7 +84,7 @@ function styleHeaderRow(row) {
 async function generateSamples() {
   // 1. Write internal_data_sample.xlsx via ExcelJS
   const internalWb = new ExcelJS.Workbook()
-  internalWb.creator = "OpsFlow"
+  internalWb.creator = "EzRecon"
   const internalWs = internalWb.addWorksheet("Đơn hàng nội bộ")
   const internalHeaders = [
     "Mã đơn hàng",

@@ -10,7 +10,7 @@ assignees: ""
 What operational or reconciliation workflow problem does this solve?
 
 ## Proposed solution
-Describe the feature, carrier template, or rule you would like to see in OpsFlow.
+Describe the feature, carrier template, or rule you would like to see in EzRecon.
 
 ## Sample headers / format (if carrier-related)
 Please provide anonymized column headers and example values (no real customer PII).

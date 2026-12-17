@@ -21,7 +21,7 @@ What you expected to happen instead.
 - Browser & version (e.g. Chrome 134, Edge 134, Safari 18):
 - OS (Windows / macOS / Linux):
 - File format & carrier (e.g. `.xlsx` from GHN / GHTK / ViettelPost / J&T / SPX):
-- OpsFlow version (e.g. `v1.1.0`):
+- EzRecon version (e.g. `v1.2.0`):
 
 ## Additional context
 Add screenshots, anonymized sample headers (never paste real customer PII/phone numbers), or console errors if available.

@@ -1,8 +1,19 @@
 # Changelog
 
-All notable changes to **OpsFlow** are documented in this file.
+All notable changes to **EzRecon** (formerly OpsFlow) are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.2.0] - 2026-12-17
+
+### Changed
+- **EzRecon Brand Identity (Brand Kit R1 — Twin-Stream Match `#4338CA`)**: Rebranded `OpsFlow` to **EzRecon** (`KinSred/ez-recon`) within the EzManager ecosystem, updating the primary Deep Indigo palette (`#4338CA`), inline Twin-Stream Match sidebar mark, PWA manifest, complete favicon/icon suite, 1200×630 Open Graph / Twitter card, WebApplication JSON-LD (retaining `alternateName: "OpsFlow"`), ExcelJS workbook headers (`#4338CA`) and export filenames (`EzRecon_*`), and localized sidebar version footer (`v1.2.0 · MIT`).
+- **Repository, Packaging & GitHub Pages Alignment**: Renamed root and frontend packages to `ez-recon` and `ez-recon-web` (`1.2.0`), updated `.github/workflows/pages.yml` and `frontend/vite.config.ts` to deploy at `https://kinsred.github.io/ez-recon` (`VITE_BASE_PATH=/ez-recon/`), updated `frontend/public/404.html`, `CONTRIBUTING.md`, `LICENSE`, GitHub issue templates, and regenerated bundled sample workbooks with `EzRecon` metadata and `#4338CA` header fill.
+- **Backward-Compatible Browser Persistence**: Switched UI locale storage to `ezrecon:locale:v1` with automatic fallback read from legacy `opsflow:locale:v1`, while retaining IndexedDB `opsflow-db` and automatic migration from legacy `opsflow:sessions:v1` so existing users keep all runs, triage notes, rules, and mapping profiles.
+- **Bilingual Documentation & Verified R1 Screenshots**: Updated `README.md` (EN) and `README.vi.md` (VI) with 100% structural parity, EzManager Ecosystem table, and 5 refreshed `1440×900` screenshots showcasing the EzRecon R1 Deep Indigo UI.
+
+### Maintenance
+- **Grouped Dependabot Updates & Asset Cleanup**: Grouped weekly `npm` minor/patch (`open-pull-requests-limit: 3`) and `github-actions` (`open-pull-requests-limit: 2`) updates in `.github/dependabot.yml`, and removed unused `frontend/public/logo-mark.svg`.
 
 ## [1.1.0] - 2026-12-17
 
@@ -48,5 +59,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Fixed localization of canonical status diffs, tolerance labels, severity/field labels, and missing values (`—`) in both the Exceptions UI and CSV/XLSX exports.
 - Allowed any non-negative integer tolerance value (`step={1}`) in Wizard and History rule forms.
 
-[1.1.0]: https://github.com/KinSred/OpsFlow/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/KinSred/OpsFlow/releases/tag/v1.0.0
+[1.2.0]: https://github.com/KinSred/ez-recon/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/KinSred/ez-recon/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/KinSred/ez-recon/releases/tag/v1.0.0
